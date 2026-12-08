@@ -2,7 +2,7 @@
 <html xmlns:th="http://www.thymeleaf.org">
   <head>
     <meta charset="UTF-8" />
-    <title th:text="${itinerary.name} + ' - At a glance'">At a glance</title>
+    <title th:text="${tripName} + ' - At a glance'">At a glance</title>
     <style>
       /* Personally Travel brand palette (matches personally.travel) */
       @page {
@@ -338,7 +338,7 @@
     </table>
 
     <div class="eyebrow">Your trip at a glance</div>
-    <h1 th:text="${itinerary.name}">Itinerary name</h1>
+    <h1 th:text="${tripName}">Itinerary name</h1>
     <div class="meta">
       <span
         th:if="${itinerary.arrivalDate != null and itinerary.departureDate != null}"

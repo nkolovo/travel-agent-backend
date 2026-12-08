@@ -98,6 +98,8 @@ public class ItineraryGlanceService {
     private static final Pattern NOISE_SUFFIX = Pattern.compile(
             "(?i)\\s*-\\s*(private(\\s+(tour|transfer))?|small group|info)\\s*$");
 
+    private static final String DAY_LOCATION_PLACEHOLDER = "Location";
+
     private static final DateTimeFormatter LONG_DATE = new DateTimeFormatterBuilder()
             .parseCaseInsensitive().appendPattern("MMMM d, yyyy").toFormatter(Locale.ENGLISH);
     private static final DateTimeFormatter SHORT_DATE = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH);
@@ -111,21 +113,53 @@ public class ItineraryGlanceService {
             DateDto date = sorted.get(i);
             List<Entry> entries = new ArrayList<>();
             List<String> reading = new ArrayList<>();
-            dateItems.stream()
+            List<DateItemDto> dayItems = dateItems.stream()
                     .filter(di -> di.getDate() != null && date.getId().equals(di.getDate().getId()))
                     .sorted(Comparator.comparing(DateItemDto::getPriority, Comparator.nullsLast(Comparator.naturalOrder())))
-                    .forEach(di -> {
-                        Entry entry = toEntry(di);
-                        if (entry.kind() == Kind.INFO) {
-                            reading.add(entry.title());
-                        } else {
-                            entries.add(entry);
-                        }
-                    });
-            days.add(new Day(i + 1, LocalDate.parse(date.getDate()), date.getName(), date.getLocation(),
+                    .toList();
+            dayItems.forEach(di -> {
+                Entry entry = toEntry(di);
+                if (entry.kind() == Kind.INFO) {
+                    reading.add(entry.title());
+                } else {
+                    entries.add(entry);
+                }
+            });
+            days.add(new Day(i + 1, LocalDate.parse(date.getDate()), date.getName(), dayLocation(date, dayItems),
                     entries, reading, blankToNull(date.getPlannerNote())));
         }
         return days;
+    }
+
+    /**
+     * The place shown on a day card. The planner app has no field to edit a day's own location and
+     * stores the placeholder "Location" on every new day, so unless a real value was set, use where
+     * the client sleeps that night (the day's last stay), else the last item location of the day.
+     */
+    static String dayLocation(DateDto date, List<DateItemDto> dayItems) {
+        String own = realDayLocation(date.getLocation());
+        if (own != null) {
+            return own;
+        }
+        String stay = null;
+        String any = null;
+        for (DateItemDto di : dayItems) {
+            String loc = blankToNull(di.getLocation());
+            if (loc == null) {
+                continue;
+            }
+            any = loc.trim();
+            if (kindOf(di.getName(), di.getCategory(), plainText(di.getDescription())) == Kind.STAY) {
+                stay = loc.trim();
+            }
+        }
+        return stay != null ? stay : any;
+    }
+
+    /** A day's stored location, or null when it is blank or still the app's "Location" placeholder. */
+    static String realDayLocation(String location) {
+        String loc = blankToNull(location);
+        return loc == null || loc.trim().equalsIgnoreCase(DAY_LOCATION_PLACEHOLDER) ? null : loc.trim();
     }
 
     /** The trip's route from its stays, e.g. Athens (2 nights) › Naxos (4) › Santorini (3). */
@@ -141,7 +175,7 @@ public class ItineraryGlanceService {
                 .filter(di -> kindOf(di.getName(), di.getCategory(), plainText(di.getDescription())) == Kind.STAY)
                 .forEach(di -> {
                     String text = plainText(di.getDescription());
-                    String place = firstNonBlank(di.getLocation(), datesById.get(di.getDate().getId()).getLocation(),
+                    String place = firstNonBlank(di.getLocation(), realDayLocation(datesById.get(di.getDate().getId()).getLocation()),
                             di.getName());
                     LocalDate in = parseDate(group(CHECK_IN, text));
                     LocalDate out = parseDate(group(CHECK_OUT, text));
