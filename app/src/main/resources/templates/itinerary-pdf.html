@@ -184,6 +184,13 @@
         background: #fff;
       }
 
+      /* Each item after a day's first starts on its own page. The first item
+         shares the day's opening page, which .section already breaks before. */
+      .dateitem + .dateitem {
+        page-break-before: always;
+        break-before: page;
+      }
+
       .dateitem h3 {
         position: relative;
         font-size: 18px;
@@ -201,6 +208,12 @@
         object-position: center;
         display: block;
         margin: 0;
+      }
+
+      /* Gap between stacked images. Padding, not margin: the PDF renderer
+         ignores margins on these images. */
+      .dateitem-image + .dateitem-image {
+        padding-top: 10px;
       }
 
       .pdf-link-container {
