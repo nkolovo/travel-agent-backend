@@ -117,16 +117,31 @@ public class ItineraryService {
         return itineraryRepository.findNewestReservationNumber();
     }
 
-    public static final String DEFAULT_STATUS = "Proposal";
+    public static final String DEFAULT_STATUS = "Active";
     public static final List<String> ALLOWED_STATUSES = List.of(
-            "Proposal", "Template", "Active", "Sold", "Completed", "Canceled", "Archived");
+            "Active", "Sold", "Completed", "Cancelled", "Archived", "Template");
+
+    /**
+     * Old status names and what they became: Proposal was replaced by Active, and Canceled is
+     * now spelled Cancelled. Saved rows are renamed at startup by StatusMigration; requests
+     * that still send an old name (a dashboard tab open from before the change) are accepted.
+     */
+    public static final Map<String, String> RENAMED_STATUSES = Map.of(
+            "Proposal", "Active",
+            "Canceled", "Cancelled");
+
+    /** Maps an old status name to its new one; any other value is returned unchanged. */
+    public static String normalizeStatus(String status) {
+        if (status == null || status.isBlank()) {
+            return DEFAULT_STATUS;
+        }
+        return RENAMED_STATUSES.getOrDefault(status, status);
+    }
 
     public Map<HttpStatus, Long> createItinerary(ItineraryDto itineraryDto) {
         try {
             Itinerary itinerary = mapToItinerary(itineraryDto);
-            if (itinerary.getStatus() == null || itinerary.getStatus().isBlank()) {
-                itinerary.setStatus(DEFAULT_STATUS);
-            }
+            itinerary.setStatus(normalizeStatus(itinerary.getStatus()));
 
             // Handle user relationship
             if (itineraryDto.getAgent() != null) {
@@ -189,11 +204,15 @@ public class ItineraryService {
 
     /** Sets the dashboard status. Returns false when the status isn't one of ALLOWED_STATUSES. */
     public boolean updateStatus(Long itineraryId, String status) {
-        if (status == null || !ALLOWED_STATUSES.contains(status)) {
+        if (status == null || status.isBlank()) {
+            return false;
+        }
+        String normalized = normalizeStatus(status);
+        if (!ALLOWED_STATUSES.contains(normalized)) {
             return false;
         }
         Itinerary itinerary = getEntityById(itineraryId);
-        itinerary.setStatus(status);
+        itinerary.setStatus(normalized);
         itineraryRepository.save(itinerary);
         return true;
     }
@@ -317,7 +336,7 @@ public class ItineraryService {
      * Creates a new itinerary that duplicates an existing one: its days, every item on them
      * (including customized items, images and attachments), travelers, notes, cover image and
      * prices. The copy gets the next reservation number, " (copy)" after its name, today's
-     * creation date and the copying planner as agent. It starts over as an unsold Proposal
+     * creation date and the copying planner as agent. It starts over as Active (unsold)
      * with no travel docs sent and no share link.
      */
     @Transactional
@@ -340,7 +359,7 @@ public class ItineraryService {
         copy.setDepartureDate(source.getDepartureDate());
         copy.setTripPrice(source.getTripPrice());
         copy.setNetPrice(source.getNetPrice());
-        copy.setStatus("Proposal");
+        copy.setStatus(DEFAULT_STATUS);
         copy.setDocsSent(false);
         copy.setImageName(source.getImageName());
         copy.setNotes(source.getNotes());
