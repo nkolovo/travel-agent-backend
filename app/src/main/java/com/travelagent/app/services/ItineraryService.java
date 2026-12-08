@@ -108,9 +108,16 @@ public class ItineraryService {
         return itineraryRepository.findNewestReservationNumber();
     }
 
+    public static final String DEFAULT_STATUS = "Proposal";
+    public static final List<String> ALLOWED_STATUSES = List.of(
+            "Proposal", "Template", "Active", "Sold", "Completed", "Canceled", "Archived");
+
     public Map<HttpStatus, Long> createItinerary(ItineraryDto itineraryDto) {
         try {
             Itinerary itinerary = mapToItinerary(itineraryDto);
+            if (itinerary.getStatus() == null || itinerary.getStatus().isBlank()) {
+                itinerary.setStatus(DEFAULT_STATUS);
+            }
 
             // Handle user relationship
             if (itineraryDto.getAgent() != null) {
@@ -169,6 +176,23 @@ public class ItineraryService {
         } catch (Exception e) {
             return Map.of(HttpStatus.INTERNAL_SERVER_ERROR, -1L);
         }
+    }
+
+    /** Sets the dashboard status. Returns false when the status isn't one of ALLOWED_STATUSES. */
+    public boolean updateStatus(Long itineraryId, String status) {
+        if (status == null || !ALLOWED_STATUSES.contains(status)) {
+            return false;
+        }
+        Itinerary itinerary = getEntityById(itineraryId);
+        itinerary.setStatus(status);
+        itineraryRepository.save(itinerary);
+        return true;
+    }
+
+    public void updateDocsSent(Long itineraryId, boolean docsSent) {
+        Itinerary itinerary = getEntityById(itineraryId);
+        itinerary.setDocsSent(docsSent);
+        itineraryRepository.save(itinerary);
     }
 
     public ResponseEntity<String> updateItinerary(@RequestBody Map<String, Object> updates) {
