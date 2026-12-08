@@ -95,6 +95,13 @@ public class ItineraryService {
                     })
                     .toList();
             itineraryDto.setDates(dateDtos);
+            // Derive the range from the days themselves, so itineraries whose stored
+            // arrival/departure went stale before date edits recomputed them still show correctly
+            LocalDate[] range = travelRange(dateDtos.stream().map(DateDto::getDate).toList());
+            if (range != null) {
+                itineraryDto.setArrivalDate(range[0]);
+                itineraryDto.setDepartureDate(range[1]);
+            }
             return itineraryDto;
         } else {
             throw new RuntimeException("Could not find itinerary with ID " + id);
@@ -466,31 +473,18 @@ public class ItineraryService {
 
         Itinerary itinerary = existingDate.getItinerary();
         itinerary.setEditedDate(LocalDateTime.now());
-        List<DateDto> existingDates = dateRepository.findAllDtosByItineraryId(itinerary.getId());
-        if (!existingDates.isEmpty()) {
-            LocalDate newDate = LocalDate.parse(dateDto.getDate());
-            LocalDate minDate = newDate;
-            LocalDate maxDate = newDate;
-
-            for (DateDto d : existingDates) {
-                LocalDate dDate = LocalDate.parse(d.getDate());
-                if (dDate.isBefore(minDate))
-                    minDate = dDate;
-                if (dDate.isAfter(maxDate))
-                    maxDate = dDate;
-            }
-
-            if (newDate.isBefore(minDate)) {
-                itinerary.setArrivalDate(newDate);
-            }
-            if (newDate.isAfter(maxDate)) {
-                itinerary.setDepartureDate(newDate);
-            }
-        } else {
-            LocalDate newDate = LocalDate.parse(dateDto.getDate());
-            itinerary.setArrivalDate(newDate);
-            itinerary.setDepartureDate(newDate);
+        // Recompute the trip's arrival/departure from every day, using the new value for the
+        // day being edited. The PDF cover and dashboard read these fields, so they must follow
+        // date edits in both directions (not only when a trip grows).
+        List<String> dayDates = new ArrayList<>();
+        for (DateDto d : dateRepository.findAllDtosByItineraryId(itinerary.getId())) {
+            dayDates.add(d.getId() != null && d.getId().equals(dateDto.getId()) ? dateDto.getDate() : d.getDate());
         }
+        if (dayDates.isEmpty()) {
+            dayDates.add(dateDto.getDate());
+        }
+        applyTravelRange(itinerary, dayDates);
+        itineraryRepository.save(itinerary);
 
         existingDate.setName(dateDto.getName());
         existingDate.setLocation(dateDto.getLocation());
@@ -611,6 +605,33 @@ public class ItineraryService {
 
         travelerRepository.delete(traveler);
         itineraryRepository.save(itinerary);
+    }
+
+    /** Earliest and latest day of a trip, or null when no day has a valid date. */
+    static LocalDate[] travelRange(List<String> dayDates) {
+        LocalDate min = null;
+        LocalDate max = null;
+        for (String raw : dayDates) {
+            if (raw == null || raw.isBlank())
+                continue;
+            LocalDate d;
+            try {
+                d = LocalDate.parse(raw);
+            } catch (Exception e) {
+                continue;
+            }
+            if (min == null || d.isBefore(min))
+                min = d;
+            if (max == null || d.isAfter(max))
+                max = d;
+        }
+        return min == null ? null : new LocalDate[] { min, max };
+    }
+
+    private static void applyTravelRange(Itinerary itinerary, List<String> dayDates) {
+        LocalDate[] range = travelRange(dayDates);
+        itinerary.setArrivalDate(range == null ? null : range[0]);
+        itinerary.setDepartureDate(range == null ? null : range[1]);
     }
 
     private Itinerary mapToItinerary(ItineraryDto itineraryDto) {
