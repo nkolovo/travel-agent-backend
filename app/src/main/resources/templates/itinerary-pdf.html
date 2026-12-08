@@ -33,123 +33,266 @@
           "Segoe UI Emoji";
         color: #1d2430;
         margin: 0 auto;
-        padding: 40px 28px 70px 28px;
+        padding: 0;
         max-width: 960px;
         line-height: 1.5;
       }
 
-      /* ---------- Header ---------- */
-      .company-logo {
-        width: 85px;
-        max-width: 100%;
-        height: auto;
-        display: block;
-        margin: 0 0 16px 0;
+      /* ---------- Cover (page 1) ----------
+         Option B from Dec 2026: arch photo like the website hero, brand
+         wordmark, route and planner card. It has its own page with no
+         running header/footer; brand fonts are registered by the controller. */
+      @page cover {
+        margin: 0;
+        @top-center {
+          content: none;
+        }
+        @bottom-center {
+          content: none;
+        }
       }
-
-      .header {
-        text-align: center;
-        margin-bottom: 30px;
-      }
-      .header h1 {
-        margin: 0 0 20px 0;
-        font-size: 32px;
-        line-height: 1.2;
-        letter-spacing: -0.01em;
-      }
-      .main-image {
-        width: 100%;
-        max-width: 700px;
-        height: 350px;
-        border-radius: 12px;
-        display: inline-block;
-        margin: 0 auto 20px auto;
-        object-fit: cover;
-      }
-
-      .info-row {
-        display: table;
-        width: 100%;
-        max-width: 900px;
-        margin: 0 auto;
-        table-layout: fixed;
-        border-spacing: 20px 0;
-      }
-      .info-section {
-        display: table-cell;
-        width: 50%;
-        padding: 24px 26px;
-        background: #f3e9d8;
-        border: 1px solid #e8d9bf;
-        border-radius: 8px;
-        vertical-align: top;
-      }
-      .info-item {
-        text-align: left;
-        padding: 0;
-        margin-bottom: 18px;
-        background: none;
-        border: none;
-        border-radius: 0;
-      }
-      .info-item:last-child {
-        margin-bottom: 0;
-      }
-      .info-item .label {
-        display: block;
-        font-weight: 600;
-        font-size: 12px;
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
-        color: #7a7166;
-        margin-bottom: 4px;
-      }
-      .info-item .value {
-        display: block;
-        font-size: 16px;
-        font-weight: 500;
-        color: var(--text);
-      }
-
-      .company-info {
-        display: table-cell;
-        width: 50%;
-        text-align: left;
-        padding: 24px 26px;
+      .cover {
+        page: cover;
+        position: relative;
+        width: 210mm;
+        height: 296mm;
+        overflow: hidden;
         background: #fbf7f0;
+        font-family: "DM Sans", sans-serif;
+        color: #1d2430;
+        text-align: center;
+        padding: 40px 64px 0 64px;
+      }
+      .cover .serif {
+        font-family: "Fraunces", serif;
+      }
+      .cover .hand {
+        font-family: "Caveat", cursive;
+        font-weight: 600;
+      }
+      .wordmark {
+        font-family: "Fraunces", serif;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+        color: #1d2430;
+      }
+      .wordmark em {
+        font-style: italic;
+        font-weight: 400;
+        color: #c94a1f;
+      }
+      .cover .wordmark {
+        font-size: 22px;
+      }
+      .cover .arch-wrap {
+        position: relative;
+        width: 330px;
+        height: 390px;
+        margin: 26px auto 0 auto;
+      }
+      .cover .arch {
+        width: 330px;
+        height: 390px;
+        border-radius: 165px 165px 18px 18px;
+        background-color: #e8d9bf;
+        background-size: cover;
+        background-position: center;
+        background-repeat: no-repeat;
+      }
+      .cover .note {
+        position: absolute;
+        left: 280px;
+        bottom: -18px;
+        width: 180px;
+        padding: 10px 14px 9px 14px;
+        background: #fffdf8;
         border: 1px solid #e8d9bf;
-        border-radius: 8px;
+        border-radius: 12px;
+        text-align: left;
+        transform: rotate(3deg);
+      }
+      .cover .note .msg {
+        font-size: 19px;
+        line-height: 1.1;
+      }
+      .cover .note .sig {
+        font-size: 16px;
+        color: #a83a14;
+        margin-top: 3px;
+      }
+      .cover .kicker {
+        margin-top: 40px;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.22em;
+        text-transform: uppercase;
+        color: #c94a1f;
+      }
+      .cover h1 {
+        font-family: "Fraunces", serif;
+        font-weight: 400;
+        font-size: 40px;
+        line-height: 1.08;
+        letter-spacing: -0.02em;
+        margin: 8px 0 0 0;
+      }
+      .cover .dates {
+        font-family: "Fraunces", serif;
+        font-style: italic;
+        font-size: 17px;
+        color: #464c57;
+        margin-top: 8px;
+      }
+      .cover .rule {
+        width: 60px;
+        height: 2px;
+        background: #f2ae3a;
+        margin: 18px auto 0 auto;
+      }
+      .cover .lbl {
+        font-size: 9px;
+        font-weight: 700;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: #7a7166;
+      }
+      .cover table {
+        border-collapse: collapse;
+      }
+      .cover td {
+        padding: 0;
         vertical-align: top;
       }
-      .company-info h2 {
-        margin: 0 0 18px 0;
-        font-size: 18px;
-        font-weight: 600;
-        color: var(--text);
+      .cover .facts {
+        width: 100%;
+        margin-top: 26px;
+        table-layout: fixed;
       }
-      .company-info p {
-        margin: 10px 0;
-        font-size: 16px;
+      .cover .facts td {
+        border-left: 1px solid #e8d9bf;
+        padding: 0 6px;
+      }
+      .cover .facts td.first {
+        border-left: none;
+      }
+      .cover .facts .val {
+        font-family: "Fraunces", serif;
+        font-size: 17px;
+        margin-top: 4px;
+      }
+      .cover .who {
+        margin-top: 12px;
+        font-size: 11.5px;
         color: #464c57;
-        line-height: 1.6;
       }
-      .company-info p:first-of-type {
-        margin-top: 0;
+      .cover .route {
+        margin-top: 26px;
       }
-      .company-info a {
+      .cover .route table {
+        margin: 10px auto 0 auto;
+      }
+      .cover .route td {
+        vertical-align: middle;
+      }
+      .cover .route .place {
+        font-family: "Fraunces", serif;
+        font-size: 19px;
+        white-space: nowrap;
+      }
+      .cover .route .nights {
+        font-size: 10px;
+        color: #7a7166;
+        padding-left: 5px;
+        white-space: nowrap;
+      }
+      .cover .route .link {
+        width: 46px;
+        padding: 0 12px;
+      }
+      .cover .route .link div {
+        border-top: 1px solid #c94a1f;
+      }
+      .cover .planner {
+        width: 100%;
+        margin-top: 30px;
+        background: #f3e9d8;
+        border-radius: 14px;
+        text-align: left;
+      }
+      .cover .planner td {
+        vertical-align: middle;
+        padding: 16px 0;
+      }
+      .cover .planner .av-cell {
+        width: 86px;
+        padding-left: 22px;
+      }
+      .cover .planner .av {
+        width: 52px;
+        height: 52px;
+        border-radius: 26px;
+        background: #c94a1f;
+        color: #ffffff;
+        font-family: "Fraunces", serif;
+        font-style: italic;
+        font-size: 21px;
+        line-height: 52px;
+        text-align: center;
+      }
+      .cover .planner .name {
+        font-size: 24px;
+        line-height: 1;
+        margin-top: 4px;
+      }
+      .cover .planner .contact {
+        text-align: right;
+        padding-right: 24px;
+        font-size: 11.5px;
+        line-height: 1.7;
+        color: #464c57;
+      }
+      .cover .planner .contact a {
         color: #c94a1f;
+        font-weight: 600;
         text-decoration: none;
       }
-
-      @media (max-width: 560px) {
-        .info-item {
-          white-space: normal;
-        }
-        .info-item .value {
-          white-space: normal;
-        }
+      .cover .planner .contact a.site {
+        color: #464c57;
+        font-weight: 400;
+      }
+      .cover .smallprint {
+        position: absolute;
+        left: 64px;
+        right: 64px;
+        bottom: 30px;
+        font-size: 8.5px;
+        line-height: 1.45;
+        font-style: italic;
+        color: #9a9186;
       }
 
+      /* Without a cover photo the arch shows the brand wordmark instead */
+      .cover .arch-empty {
+        background-color: #1f6e8c;
+      }
+      .cover .arch-empty .wordmark {
+        padding-top: 175px;
+        font-size: 26px;
+        color: #fbf7f0;
+      }
+      .cover .arch-empty .wordmark em {
+        color: #f2ae3a;
+      }
+
+      /* Pages after the cover keep the old body spacing */
+      .content {
+        padding: 5px 20px 100px 20px;
+      }
+      /* Leaving the cover's named page already starts a new page */
+      .content .section:first-child {
+        page-break-before: auto;
+        break-before: auto;
+      }
       .section {
         margin: 26px 0 34px 0;
         page-break-before: always;
@@ -284,10 +427,10 @@
         padding-left: 0;
       }
 
-      .page-footer .footer-logo {
-        height: 30px;
-        width: auto;
-        vertical-align: middle;
+      .page-footer .footer-wordmark {
+        font-size: 14px;
+        text-decoration: none;
+        color: #1d2430;
       }
 
       .page-footer .footer-center {
@@ -328,12 +471,6 @@
       }
 
       @media print {
-        body {
-          padding-top: 5px;
-          padding-left: 20px;
-          padding-right: 20px;
-          padding-bottom: 100px;
-        }
 
         .dateitem,
         .date-header {
@@ -350,17 +487,9 @@
     <!-- Page Footer -->
     <div class="page-footer">
       <div class="footer-left">
-        <a
-          th:if="${companyLogoUrl != null}"
-          href="https://www.personally.travel"
-          target="_blank"
+        <a href="https://www.personally.travel" target="_blank" class="footer-wordmark wordmark"
+          >Personally <em>Travel</em></a
         >
-          <img
-            th:src="${companyLogoUrl}"
-            class="footer-logo"
-            alt="Company Logo"
-          />
-        </a>
       </div>
       <div
         class="footer-center"
@@ -380,123 +509,134 @@
       tickets subject to change until package is reserved.
     </div>
 
-    <div class="header">
-      <img
-        th:if="${itinerary.coverImageUrl != null}"
-        th:src="${itinerary.coverImageUrl}"
-        class="main-image"
-        alt="Itinerary Image"
-      />
+    <!-- Cover -->
+    <div class="cover">
+      <div class="wordmark">Personally <em>Travel</em></div>
 
+      <div class="arch-wrap">
+        <div
+          class="arch"
+          th:classappend="${itinerary.coverImageUrl == null} ? 'arch-empty'"
+          th:style="${itinerary.coverImageUrl != null} ? |background-image: url('${itinerary.coverImageUrl}')| : ''"
+        >
+          <div class="wordmark" th:if="${itinerary.coverImageUrl == null}">
+            Personally <em>Travel</em>
+          </div>
+        </div>
+        <div class="note" th:if="${plannerName != null}">
+          <div class="hand msg">Every detail planned just for you.</div>
+          <div class="hand sig" th:text="'— ' + ${plannerFirstName}">— Nikolas</div>
+        </div>
+      </div>
+
+      <div class="kicker">A Personally Travel itinerary</div>
       <h1 th:text="${itinerary.name}">Itinerary Name</h1>
+      <div class="dates" th:if="${tripDates != null}" th:text="${tripDates}">
+        September 15 – 24, 2027
+      </div>
+      <div class="rule"></div>
 
-      <div class="info-row">
-        <div class="company-info">
-          <img
-            th:if="${companyLogoUrl != null}"
-            th:src="${companyLogoUrl}"
-            class="company-logo"
-            alt="Company Logo"
-          />
-          <h2>Personally Travel</h2>
-          <p>
-            <span>Your itinerary was personally crafted by </span>
-            <span
-              th:if="${user != null and user.fullName != null}"
-              th:text="${user.fullName}"
+      <table class="facts">
+        <tr>
+          <td class="first" th:if="${tripDays != null}">
+            <div class="lbl">Length</div>
+            <div
+              class="val"
+              th:text="${tripDays} + (${tripDays == 1} ? ' day' : ' days')"
             >
-              Agent Name
-            </span>
-          </p>
-          <p th:if="${user != null and user.email != null}">
-            <a th:href="'mailto:' + ${user.email}" th:text="${user.email}"
-              >agent@example.com</a
-            >
-          </p>
-          <p
-            th:if="${user != null and user.phoneNumber != null}"
-            th:text="${user.phoneNumber}"
-          >
-            +1 (555) 123-4567
-          </p>
-          <p style="margin-top: 18px">
-            <a href="https://www.personally.travel" target="_blank"
-              >www.personally.travel</a
-            >
-          </p>
-        </div>
-
-        <div class="info-section">
-          <div class="info-item" th:if="${itinerary.reservationNumber != null}">
-            <span class="label">Reservation #</span>
-            <span class="value" th:text="${itinerary.reservationNumber}"
-              >PG000000</span
-            >
-          </div>
-          <div class="info-item" th:if="${itinerary.leadName != null}">
-            <span class="label">Lead Name</span>
-            <span class="value" th:text="${itinerary.leadName}">Lead Name</span>
-          </div>
-          <div
-            class="info-item"
-            th:if="${travelers != null and !travelers.isEmpty()}"
-          >
-            <span class="label">
-              Travelers (<span th:text="${itinerary.numTravelers}">4</span>)
-            </span>
-            <div class="value" style="line-height: 1.6">
-              <div th:each="traveler, iterStat : ${travelers}">
-                <span th:text="${traveler.firstName + ' ' + traveler.lastName}"
-                  >John Doe</span
-                >
-                <span
-                  th:if="${traveler.isLead}"
-                  style="color: #7a7166; font-size: 14px"
-                >
-                  (Lead)</span
-                >
-              </div>
+              10 days
             </div>
-          </div>
-          <div class="info-item" th:if="${itinerary.arrivalDate != null}">
-            <span class="label">Arrival</span>
-            <span
-              class="value"
-              th:text="${#temporals.format(itinerary.arrivalDate, 'MMMM d, yyyy')}"
-              >January 1, 2026</span
+          </td>
+          <td th:classappend="${tripDays == null} ? 'first'" th:if="${itinerary.numTravelers > 0}">
+            <div class="lbl">Travelers</div>
+            <div
+              class="val"
+              th:text="${itinerary.numTravelers} + (${itinerary.numTravelers == 1} ? ' traveler' : ' travelers')"
             >
-          </div>
-          <div class="info-item" th:if="${itinerary.departureDate != null}">
-            <span class="label">Departure</span>
-            <span
-              class="value"
-              th:text="${#temporals.format(itinerary.departureDate, 'MMMM d, yyyy')}"
-              >January 1, 2026</span
-            >
-          </div>
-          <div class="info-item" th:if="${itinerary.tripPrice > 0}">
-            <span class="label">Trip Price</span>
-            <span class="value" th:text="${'€' + #numbers.formatInteger(itinerary.tripPrice, 1, 'COMMA')}"
-              >€7,200</span
-            >
-          </div>
-          <p
-            th:if="${itinerary.tripPrice > 0}"
-            style="
-              margin-top: 20px;
-              font-size: 12px;
-              font-style: italic;
-              color: #7a7166;
-              line-height: 1.5;
-            "
+              3 travelers
+            </div>
+          </td>
+          <td
+            th:classappend="${tripDays == null and itinerary.numTravelers == 0} ? 'first'"
+            th:if="${itinerary.reservationNumber != null}"
           >
-            Price and specific inclusions subject to change until package is
-            formally reserved with deposit.
-          </p>
-        </div>
+            <div class="lbl">Reservation</div>
+            <div class="val" th:text="${itinerary.reservationNumber}">PG000046</div>
+          </td>
+          <td th:if="${itinerary.tripPrice > 0}">
+            <div class="lbl">Trip price</div>
+            <div
+              class="val"
+              th:text="${'€' + #numbers.formatInteger(itinerary.tripPrice, 1, 'COMMA')}"
+            >
+              €7,200
+            </div>
+          </td>
+        </tr>
+      </table>
+
+      <div class="who" th:if="${travelerLine != null}">
+        Traveling: <span th:text="${travelerLine}">Thomas Pianta (lead)</span>
+      </div>
+      <div class="who" th:if="${travelerLine == null and itinerary.leadName != null}">
+        Lead traveler: <span th:text="${itinerary.leadName}">Pianta / Thomas</span>
+      </div>
+
+      <div class="route" th:if="${route != null and !route.isEmpty()}">
+        <div class="lbl">Your route</div>
+        <table>
+          <tr>
+            <th:block th:each="stop, s : ${route}">
+              <td class="link" th:if="${!s.first}"><div></div></td>
+              <td>
+                <span class="place" th:text="${stop.place}">Porto</span
+                ><span
+                  class="nights"
+                  th:if="${stop.nights != null and stop.nights > 0}"
+                  th:text="${stop.nights} + (${stop.nights == 1} ? ' night' : ' nights')"
+                  >3 nights</span
+                >
+              </td>
+            </th:block>
+          </tr>
+        </table>
+      </div>
+
+      <table class="planner" th:if="${plannerName != null}">
+        <tr>
+          <td class="av-cell">
+            <div class="av" th:text="${plannerInitials}">NK</div>
+          </td>
+          <td>
+            <div class="lbl">Personally crafted by</div>
+            <div class="hand name" th:text="${plannerName}">Nikolas Kolovos</div>
+          </td>
+          <td class="contact">
+            <a
+              th:if="${plannerEmail != null}"
+              th:href="'mailto:' + ${plannerEmail}"
+              th:text="${plannerEmail}"
+              >agent@example.com</a
+            ><br th:if="${plannerEmail != null}" />
+            <span th:if="${plannerPhone != null}" th:text="${plannerPhone}">+1 (555) 123-4567</span
+            ><br th:if="${plannerPhone != null}" />
+            <a class="site" href="https://www.personally.travel" target="_blank">personally.travel</a>
+          </td>
+        </tr>
+      </table>
+
+      <div class="smallprint">
+        Suggested hotels and room types available at time of presentation.
+        Subject to change until trip package is reserved. Cost of local flight
+        and ferry tickets subject to change until package is reserved.
+        <span th:if="${itinerary.tripPrice > 0}">
+          Price and specific inclusions subject to change until package is
+          formally reserved with deposit.</span
+        >
       </div>
     </div>
 
+    <div class="content">
     <div class="section" th:each="date : ${itinerary.dates}">
       <div class="date-header">
         <span
@@ -537,6 +677,7 @@
           </div>
         </div>
       </div>
+    </div>
     </div>
   </body>
 </html>
