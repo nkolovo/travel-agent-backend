@@ -99,6 +99,44 @@ class ItineraryGlanceServiceTest {
     }
 
     @Test
+    void placeholderDayLocationFallsBackToWhereTheClientSleeps() {
+        DateDto d1 = date(1L, "2026-09-28", "Athens to Naxos");
+        d1.setLocation("Location");
+        DateItemDto tour = item("Athens Highlights Mythology Tour", "Tour", TOUR);
+        tour.setDate(d1);
+        tour.setLocation("Athens");
+        DateItemDto hotel = item("Villa Flora Naxos", "Hotel", HOTEL);
+        hotel.setDate(d1);
+        hotel.setLocation("Naxos");
+        hotel.setPriority((short) 2);
+
+        assertEquals("Naxos", service.buildDays(List.of(d1), List.of(tour, hotel)).get(0).location());
+    }
+
+    @Test
+    void dayLocationUsesLastItemPlaceWithoutAStayAndIsNullWithNoPlaces() {
+        DateDto d1 = date(1L, "2026-09-28", "Day trip");
+        d1.setLocation("Location");
+        DateItemDto tour = item("Delphi Day Trip", "Tour", TOUR);
+        tour.setDate(d1);
+        tour.setLocation("Delphi");
+        assertEquals("Delphi", service.buildDays(List.of(d1), List.of(tour)).get(0).location());
+
+        DateDto d2 = date(2L, "2026-09-29", "Free day");
+        assertNull(service.buildDays(List.of(d2), List.of()).get(0).location());
+    }
+
+    @Test
+    void realDayLocationIsKept() {
+        DateDto d1 = date(1L, "2026-09-28", "Athens to Naxos");
+        d1.setLocation("Cyclades");
+        DateItemDto hotel = item("Villa Flora Naxos", "Hotel", HOTEL);
+        hotel.setDate(d1);
+        hotel.setLocation("Naxos");
+        assertEquals("Cyclades", service.buildDays(List.of(d1), List.of(hotel)).get(0).location());
+    }
+
+    @Test
     void infoItemsMoveToTheReadingListInsteadOfTheTimeline() {
         DateDto d1 = date(1L, "2026-09-26", "Arrival in Athens");
         DateItemDto info = item("Welcome to Athens - Info", null, GENERAL_INFO);
@@ -192,6 +230,7 @@ class ItineraryGlanceServiceTest {
 
         Context context = new Context();
         context.setVariable("itinerary", itinerary);
+        context.setVariable("tripName", itinerary.getName());
         context.setVariable("days", service.buildDays(dates, items));
         context.setVariable("route", service.buildRoute(dates, items));
         context.setVariable("plannerName", "Eleni Kostas");

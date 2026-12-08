@@ -305,6 +305,7 @@ public class ItineraryController {
         // Render Thymeleaf template to HTML
         Context context = new Context();
         context.setVariable("itinerary", itinerary);
+        context.setVariable("tripName", tripName(itinerary));
         context.setVariable("travelers", travelers);
         context.setVariable("dateItems", allDateItemDtos);
         context.setVariable("user", user);
@@ -336,6 +337,18 @@ public class ItineraryController {
     }
 
     /**
+     * The trip's name for PDF titles and headings. New itineraries have no name until the planner
+     * edits the title, so fall back to a neutral label instead of printing "null".
+     */
+    static String tripName(ItineraryDto itinerary) {
+        String name = itinerary.getName();
+        if (name == null || name.isBlank() || name.trim().equalsIgnoreCase("Insert Title Here")) {
+            return "Your itinerary";
+        }
+        return name.trim();
+    }
+
+    /**
      * Helper method to generate the short "at a glance" itinerary: a day-by-day overview plus
      * one timeline card per day, built from the same date items as the full PDF.
      */
@@ -351,6 +364,7 @@ public class ItineraryController {
 
         Context context = new Context();
         context.setVariable("itinerary", itinerary);
+        context.setVariable("tripName", tripName(itinerary));
         context.setVariable("days", itineraryGlanceService.buildDays(dates, dateItems));
         context.setVariable("route", itineraryGlanceService.buildRoute(dates, dateItems));
         addPlannerVariables(context, user);

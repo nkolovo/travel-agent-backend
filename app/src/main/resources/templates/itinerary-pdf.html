@@ -2,7 +2,7 @@
 <html xmlns:th="http://www.thymeleaf.org">
   <head>
     <meta charset="UTF-8" />
-    <title th:text="${itinerary.name} + ' - Itinerary'">Itinerary</title>
+    <title th:text="${tripName} + ' - Itinerary'">Itinerary</title>
     <style>
       /* Personally Travel brand palette (matches personally.travel) */
       :root {
@@ -535,7 +535,7 @@
       </div>
 
       <div class="kicker">A Personally Travel itinerary</div>
-      <h1 th:text="${itinerary.name}">Itinerary Name</h1>
+      <h1 th:text="${tripName}">Itinerary Name</h1>
       <div class="dates" th:if="${tripDates != null}" th:text="${tripDates}">
         September 15 – 24, 2027
       </div>
