@@ -29,7 +29,9 @@ import org.thymeleaf.context.Context;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Locale;
 import java.util.Base64;
 import java.util.Comparator;
 import java.util.List;
@@ -104,6 +106,20 @@ public class ItineraryController {
                     .body("Status must be one of " + String.join(", ", ItineraryService.ALLOWED_STATUSES));
         }
         return ResponseEntity.ok("Status updated.");
+    }
+
+    @PatchMapping("/{id}/cover-note")
+    public ResponseEntity<String> updateCoverNote(@PathVariable Long id, @RequestBody Map<String, Object> body) {
+        Object coverNote = body.get("coverNote");
+        if (coverNote != null && !(coverNote instanceof String)) {
+            return ResponseEntity.badRequest().body("coverNote must be text");
+        }
+        if (coverNote != null && ((String) coverNote).trim().length() > ItineraryService.COVER_NOTE_MAX_LENGTH) {
+            return ResponseEntity.badRequest()
+                    .body("Cover note must be " + ItineraryService.COVER_NOTE_MAX_LENGTH + " characters or fewer");
+        }
+        itineraryService.updateCoverNote(id, (String) coverNote);
+        return ResponseEntity.ok("Cover note updated.");
     }
 
     @PatchMapping("/{id}/docs-sent")
@@ -288,15 +304,15 @@ public class ItineraryController {
 
         // Render Thymeleaf template to HTML
         Context context = new Context();
-        // Use signed URL for logo to preserve transparency (logos are small files)
-        String companyLogoUrl = gcsImageService.getSignedUrl("logo-tag.jpg");
-        context.setVariable("companyLogoUrl", companyLogoUrl);
         context.setVariable("itinerary", itinerary);
         context.setVariable("tripName", tripName(itinerary));
         context.setVariable("travelers", travelers);
         context.setVariable("dateItems", allDateItemDtos);
         context.setVariable("user", user);
         context.setVariable("edgeFadeUrl", edgeFadeUrl);
+        addCoverVariables(context, itinerary, travelers,
+                itineraryGlanceService.buildRoute(dates, allDateItemDtos));
+        addPlannerVariables(context, user);
         String html = templateEngine.process("itinerary-pdf", context);
 
         // Clean up HTML for XML parsing
@@ -351,6 +367,12 @@ public class ItineraryController {
         context.setVariable("tripName", tripName(itinerary));
         context.setVariable("days", itineraryGlanceService.buildDays(dates, dateItems));
         context.setVariable("route", itineraryGlanceService.buildRoute(dates, dateItems));
+        addPlannerVariables(context, user);
+        return templateEngine.process("itinerary-glance-pdf", context);
+    }
+
+    /** Planner name, initials and contact details, as shown on both PDF covers. */
+    static void addPlannerVariables(Context context, User user) {
         String plannerName = user != null && user.getFullName() != null && !user.getFullName().isBlank()
                 ? user.getFullName().trim()
                 : null;
@@ -361,16 +383,66 @@ public class ItineraryController {
                         .map(part -> part.substring(0, 1).toUpperCase()).reduce("", String::concat));
         context.setVariable("plannerEmail", user != null ? user.getEmail() : null);
         context.setVariable("plannerPhone", user != null ? user.getPhoneNumber() : null);
-        return templateEngine.process("itinerary-glance-pdf", context);
     }
 
-    private byte[] renderPdf(String html, boolean brandFonts) {
+    /** Trip length, date range, route and traveler names for the full itinerary's cover page. */
+    static void addCoverVariables(Context context, ItineraryDto itinerary, List<Traveler> travelers,
+            List<ItineraryGlanceService.Stop> route) {
+        LocalDate arrival = itinerary.getArrivalDate();
+        LocalDate departure = itinerary.getDepartureDate();
+        boolean hasRange = arrival != null && departure != null && !departure.isBefore(arrival);
+        context.setVariable("tripDays", hasRange ? java.time.temporal.ChronoUnit.DAYS.between(arrival, departure) + 1 : null);
+        context.setVariable("tripDates", tripDates(arrival, departure));
+        context.setVariable("route", route);
+        context.setVariable("travelerLine", travelerLine(travelers));
+    }
+
+    /** "September 15 – 24, 2027", "September 28 – October 5, 2026" or "December 28, 2026 – January 4, 2027". */
+    static String tripDates(LocalDate arrival, LocalDate departure) {
+        java.time.format.DateTimeFormatter full = java.time.format.DateTimeFormatter.ofPattern("MMMM d, yyyy", Locale.ENGLISH);
+        if (arrival == null && departure == null) {
+            return null;
+        }
+        if (arrival == null || departure == null || departure.isBefore(arrival)) {
+            return (arrival != null ? arrival : departure).format(full);
+        }
+        if (arrival.equals(departure)) {
+            return arrival.format(full);
+        }
+        if (arrival.getYear() != departure.getYear()) {
+            return arrival.format(full) + " – " + departure.format(full);
+        }
+        String start = arrival.format(java.time.format.DateTimeFormatter.ofPattern("MMMM d", Locale.ENGLISH));
+        String end = arrival.getMonth() == departure.getMonth()
+                ? departure.format(java.time.format.DateTimeFormatter.ofPattern("d, yyyy", Locale.ENGLISH))
+                : departure.format(full);
+        return start + " – " + end;
+    }
+
+    /** Named travelers, lead first: "Thomas Pianta (lead), Anna Pianta". Null when none are named. */
+    static String travelerLine(List<Traveler> travelers) {
+        if (travelers == null) {
+            return null;
+        }
+        List<String> names = new ArrayList<>();
+        travelers.stream()
+                .sorted(Comparator.comparing((Traveler t) -> !t.isLead()))
+                .forEach(t -> {
+                    String name = ((t.getFirstName() == null ? "" : t.getFirstName()) + " "
+                            + (t.getLastName() == null ? "" : t.getLastName())).trim();
+                    if (!name.isEmpty()) {
+                        names.add(t.isLead() ? name + " (lead)" : name);
+                    }
+                });
+        return names.isEmpty() ? null : String.join(", ", names);
+    }
+
+    private byte[] renderPdf(String html) {
         java.io.ByteArrayOutputStream pdfOutputStream = new java.io.ByteArrayOutputStream();
         PdfRendererBuilder builder = new PdfRendererBuilder();
         builder.withHtmlContent(html, null);
-        if (brandFonts) {
-            ItineraryGlanceService.registerBrandFonts(builder);
-        }
+        // Both PDFs' covers use the brand fonts (Fraunces, DM Sans, Caveat)
+        ItineraryGlanceService.registerBrandFonts(builder);
         builder.toStream(pdfOutputStream);
         builder.useFastMode();
         try {
@@ -392,7 +464,7 @@ public class ItineraryController {
             String disposition = preview ? "inline" : "attachment";
 
             // Generate PDF into byte array first (synchronously) to avoid async timeout
-            byte[] pdfBytes = renderPdf(html, glance);
+            byte[] pdfBytes = renderPdf(html);
 
             // Now stream the pre-generated bytes
             StreamingResponseBody stream = outputStream -> {
@@ -428,7 +500,7 @@ public class ItineraryController {
     public ResponseEntity<Map<String, String>> generateShareableLink(@PathVariable Long id) {
         try {
             String html = generatePdfHtml(id);
-            byte[] pdfBytes = renderPdf(html, false);
+            byte[] pdfBytes = renderPdf(html);
 
             // Upload to GCS (overwrites if exists) - returns full path including subfolder
             String fileName = "itinerary-" + id + ".pdf";

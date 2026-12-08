@@ -198,6 +198,17 @@ public class ItineraryService {
         return true;
     }
 
+    /** Longest cover note that still fits the note card on the PDF cover. */
+    public static final int COVER_NOTE_MAX_LENGTH = 120;
+
+    /** Saves the PDF cover note; blank clears it so the PDF shows the default line. */
+    public void updateCoverNote(Long itineraryId, String coverNote) {
+        Itinerary itinerary = getEntityById(itineraryId);
+        String trimmed = coverNote == null ? null : coverNote.trim();
+        itinerary.setCoverNote(trimmed == null || trimmed.isEmpty() ? null : trimmed);
+        itineraryRepository.save(itinerary);
+    }
+
     public void updateDocsSent(Long itineraryId, boolean docsSent) {
         Itinerary itinerary = getEntityById(itineraryId);
         itinerary.setDocsSent(docsSent);
@@ -333,6 +344,7 @@ public class ItineraryService {
         copy.setDocsSent(false);
         copy.setImageName(source.getImageName());
         copy.setNotes(source.getNotes());
+        copy.setCoverNote(source.getCoverNote());
         copy.setClient(source.getClient());
 
         List<Date> copiedDates = new ArrayList<>();
