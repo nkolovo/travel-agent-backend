@@ -20,6 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
@@ -102,13 +103,19 @@ public class ItineraryController {
 
     @GetMapping("latest-reservation")
     public String getLatestReservation() {
-        String lastReservation = itineraryService.getLatestReservationNumber();
-        if (lastReservation == null)
-            return String.format("PG%06d", 1);
+        return itineraryService.getNextReservationNumber();
+    }
 
-        int lastNumber = Integer.parseInt(lastReservation.replaceAll("^PG", ""));
-        int newNumber = lastNumber + 1;
-        return String.format("PG%06d", newNumber);
+    /** Duplicates an itinerary (days, items, travelers, notes) and returns the new copy. */
+    @PostMapping("/{id}/copy")
+    public ResponseEntity<ItineraryDto> copyItinerary(@PathVariable Long id,
+            @AuthenticationPrincipal User currentUser) {
+        try {
+            return ResponseEntity.status(HttpStatus.CREATED).body(itineraryService.copyItinerary(id, currentUser));
+        } catch (RuntimeException e) {
+            System.err.println("Failed to copy itinerary " + id + ": " + e.getMessage());
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
     }
 
     @PostMapping("/{id}/upload-image")

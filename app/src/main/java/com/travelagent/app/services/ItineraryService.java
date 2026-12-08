@@ -18,6 +18,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -28,6 +29,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -257,6 +259,114 @@ public class ItineraryService {
         } else {
             throw new RuntimeException("No lead traveler found for itinerary ID " + itinerary.getId());
         }
+    }
+
+    /** The reservation number the next new itinerary should get, e.g. PG000042. */
+    public String getNextReservationNumber() {
+        String lastReservation = getLatestReservationNumber();
+        if (lastReservation == null)
+            return String.format("PG%06d", 1);
+
+        int lastNumber = Integer.parseInt(lastReservation.replaceAll("^PG", ""));
+        return String.format("PG%06d", lastNumber + 1);
+    }
+
+    /**
+     * Creates a new itinerary that duplicates an existing one: its days, every item on them
+     * (including customized items, images and attachments), travelers, notes, cover image and
+     * prices. The copy gets the next reservation number, " (copy)" after its name, today's
+     * creation date and the copying planner as agent. It starts over as an unsold Proposal
+     * with no travel docs sent and no share link.
+     */
+    @Transactional
+    public ItineraryDto copyItinerary(Long sourceId, User copiedBy) {
+        Itinerary source = getEntityById(sourceId);
+
+        Itinerary copy = new Itinerary();
+        copy.setName(source.getName() == null || source.getName().isBlank()
+                ? source.getName()
+                : source.getName() + " (copy)");
+        User agent = copiedBy != null ? copiedBy : source.getUser();
+        copy.setUser(agent);
+        copy.setAgent(agent != null ? agent.getUsername() : source.getAgent());
+        copy.setCreatedDate(LocalDate.now());
+        copy.setEditedDate(LocalDateTime.now());
+        copy.setReservationNumber(getNextReservationNumber());
+        copy.setLeadName(source.getLeadName());
+        copy.setNumTravelers(source.getNumTravelers());
+        copy.setArrivalDate(source.getArrivalDate());
+        copy.setDepartureDate(source.getDepartureDate());
+        copy.setTripPrice(source.getTripPrice());
+        copy.setNetPrice(source.getNetPrice());
+        copy.setStatus("Proposal");
+        copy.setDocsSent(false);
+        copy.setImageName(source.getImageName());
+        copy.setNotes(source.getNotes());
+        copy.setClient(source.getClient());
+
+        List<Date> copiedDates = new ArrayList<>();
+        if (source.getDates() != null) {
+            for (Date sourceDate : source.getDates()) {
+                Date date = new Date();
+                date.setName(sourceDate.getName());
+                date.setLocation(sourceDate.getLocation());
+                date.setDate(sourceDate.getDate());
+                date.setPlannerNote(sourceDate.getPlannerNote());
+                date.setItinerary(copy);
+                for (DateItem sourceItem : sourceDate.getDateItems()) {
+                    date.getDateItems().add(copyDateItem(sourceItem, date));
+                }
+                copiedDates.add(date);
+            }
+        }
+        copy.setDates(copiedDates);
+
+        List<Traveler> copiedTravelers = new ArrayList<>();
+        if (source.getTravelers() != null) {
+            for (Traveler sourceTraveler : source.getTravelers()) {
+                Traveler traveler = new Traveler();
+                traveler.setFirstName(sourceTraveler.getFirstName());
+                traveler.setLastName(sourceTraveler.getLastName());
+                traveler.setPassportNumber(sourceTraveler.getPassportNumber());
+                traveler.setDateOfBirth(sourceTraveler.getDateOfBirth());
+                traveler.setEmail(sourceTraveler.getEmail());
+                traveler.setPhone(sourceTraveler.getPhone());
+                traveler.setLead(sourceTraveler.isLead());
+                traveler.setClient(sourceTraveler.getClient());
+                traveler.setItinerary(copy);
+                copiedTravelers.add(traveler);
+            }
+        }
+        copy.setTravelers(copiedTravelers);
+
+        // Days, their items and travelers are saved through the cascade
+        Itinerary saved = itineraryRepository.save(copy);
+        return getItineraryById(saved.getId());
+    }
+
+    private DateItem copyDateItem(DateItem source, Date date) {
+        DateItem item = new DateItem();
+        item.setDate(date);
+        item.setItem(source.getItem());
+        item.setSupplierCompany(source.getSupplierCompany());
+        item.setSupplierName(source.getSupplierName());
+        item.setSupplierNumber(source.getSupplierNumber());
+        item.setSupplierEmail(source.getSupplierEmail());
+        item.setSupplierUrl(source.getSupplierUrl());
+        item.setCountry(source.getCountry());
+        item.setLocation(source.getLocation());
+        item.setCategory(source.getCategory());
+        item.setName(source.getName());
+        item.setDescription(source.getDescription());
+        item.setRetailPrice(source.getRetailPrice());
+        item.setNetPrice(source.getNetPrice());
+        item.setNotes(source.getNotes());
+        // Images and attachments are files in storage that the app never deletes,
+        // so the copy can point at the same ones
+        item.setPdfName(source.getPdfName());
+        item.setImageNames(source.getImageNames() == null ? null : new HashSet<>(source.getImageNames()));
+        item.setPriority(source.getPriority());
+        return item;
     }
 
     public HttpStatus uploadItineraryImage(@PathVariable Long id, @RequestParam("file") MultipartFile file) {
