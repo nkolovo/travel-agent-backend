@@ -5,6 +5,7 @@ import com.travelagent.app.models.Itinerary;
 import com.travelagent.app.dto.ItineraryDto;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -57,5 +58,13 @@ public interface ItineraryRepository extends JpaRepository<Itinerary, Long> {
         List<ItineraryDto> findByLeadNameContainingIgnoreCase(@Param("leadName") String leadName);
 
         Optional<Itinerary> findByShareableToken(String shareableToken);
+
+        @Modifying
+        @Query("UPDATE Itinerary i SET i.status = :newStatus WHERE i.status = :oldStatus")
+        int renameStatus(@Param("oldStatus") String oldStatus, @Param("newStatus") String newStatus);
+
+        @Modifying
+        @Query("UPDATE Itinerary i SET i.status = :status WHERE i.status IS NULL OR TRIM(i.status) = ''")
+        int fillMissingStatus(@Param("status") String status);
 
 }

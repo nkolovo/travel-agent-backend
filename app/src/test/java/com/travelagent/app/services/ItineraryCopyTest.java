@@ -36,7 +36,7 @@ import java.util.concurrent.atomic.AtomicReference;
 class ItineraryCopyTest {
 
     @Test
-    void copyDuplicatesDaysItemsAndTravelersAsANewProposal() {
+    void copyDuplicatesDaysItemsAndTravelersAsANewActiveItinerary() {
         ItineraryRepository itineraryRepository = mock(ItineraryRepository.class);
         DateRepository dateRepository = mock(DateRepository.class);
         ItineraryService service = new ItineraryService(mock(UserService.class), mock(ClientService.class),
@@ -123,7 +123,7 @@ class ItineraryCopyTest {
         assertEquals("copier", copy.getAgent());
         assertSame(copier, copy.getUser());
         assertEquals(LocalDate.now(), copy.getCreatedDate());
-        assertEquals("Proposal", copy.getStatus());
+        assertEquals("Active", copy.getStatus());
         assertNull(copy.getDateSold());
         assertFalse(copy.isDocsSent());
         assertNull(copy.getShareableToken());
