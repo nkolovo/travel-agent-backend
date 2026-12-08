@@ -62,6 +62,9 @@ public class Itinerary {
     private String imageName;
     @Column(columnDefinition = "TEXT")
     private String notes;
+    // Short handwritten-style note on the full PDF's cover; null shows the default line
+    @Column(name = "cover_note", length = 200)
+    private String coverNote;
     @Column(name = "shareable_token", unique = true)
     private String shareableToken;
 

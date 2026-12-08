@@ -68,6 +68,7 @@ class ItineraryCopyTest {
         source.setShareableToken("secret");
         source.setImageName("cover.jpg");
         source.setNotes("notes");
+        source.setCoverNote("See you in Porto!");
 
         Date day = new Date();
         day.setId(100L);
@@ -135,6 +136,7 @@ class ItineraryCopyTest {
         assertEquals(4000, copy.getNetPrice());
         assertEquals("cover.jpg", copy.getImageName());
         assertEquals("notes", copy.getNotes());
+        assertEquals("See you in Porto!", copy.getCoverNote());
 
         assertEquals(1, copy.getDates().size());
         Date copiedDay = copy.getDates().get(0);

@@ -108,6 +108,20 @@ public class ItineraryController {
         return ResponseEntity.ok("Status updated.");
     }
 
+    @PatchMapping("/{id}/cover-note")
+    public ResponseEntity<String> updateCoverNote(@PathVariable Long id, @RequestBody Map<String, Object> body) {
+        Object coverNote = body.get("coverNote");
+        if (coverNote != null && !(coverNote instanceof String)) {
+            return ResponseEntity.badRequest().body("coverNote must be text");
+        }
+        if (coverNote != null && ((String) coverNote).trim().length() > ItineraryService.COVER_NOTE_MAX_LENGTH) {
+            return ResponseEntity.badRequest()
+                    .body("Cover note must be " + ItineraryService.COVER_NOTE_MAX_LENGTH + " characters or fewer");
+        }
+        itineraryService.updateCoverNote(id, (String) coverNote);
+        return ResponseEntity.ok("Cover note updated.");
+    }
+
     @PatchMapping("/{id}/docs-sent")
     public ResponseEntity<String> updateDocsSent(@PathVariable Long id, @RequestBody Map<String, Object> body) {
         Object docsSent = body.get("docsSent");

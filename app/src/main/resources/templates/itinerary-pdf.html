@@ -524,7 +524,12 @@
           </div>
         </div>
         <div class="note" th:if="${plannerName != null}">
-          <div class="hand msg">Every detail planned just for you.</div>
+          <div
+            class="hand msg"
+            th:text="${itinerary.coverNote != null} ? ${itinerary.coverNote} : 'Every detail planned just for you.'"
+          >
+            Every detail planned just for you.
+          </div>
           <div class="hand sig" th:text="'— ' + ${plannerFirstName}">— Nikolas</div>
         </div>
       </div>

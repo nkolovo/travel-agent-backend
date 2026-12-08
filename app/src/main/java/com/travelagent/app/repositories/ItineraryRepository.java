@@ -15,7 +15,7 @@ public interface ItineraryRepository extends JpaRepository<Itinerary, Long> {
         @Query("SELECT new com.travelagent.app.dto.ItineraryDto(" +
                         "i.id, i.name, i.agent, i.createdDate, i.editedDate, i.dateSold, " +
                         "i.reservationNumber, i.leadName, i.numTravelers, i.arrivalDate, i.departureDate, " +
-                        "i.tripPrice, i.netPrice, i.status, i.docsSent, i.imageName, i.notes " +
+                        "i.tripPrice, i.netPrice, i.status, i.docsSent, i.imageName, i.notes, i.coverNote " +
                         ") " +
                         "FROM Itinerary i WHERE i.id = :id")
         Optional<ItineraryDto> findByIdDto(@Param("id") Long id);

@@ -105,6 +105,12 @@ class ItineraryPdfCoverTest {
         assertTrue(html.contains("10 days"));
         assertTrue(html.contains("3 nights"));
         assertTrue(html.contains("— Nikolas"));
+        assertTrue(html.contains("Every detail planned just for you."));
+
+        itinerary.setCoverNote("Can't wait for you to see Porto, Thomas!");
+        html = templateEngine().process("itinerary-pdf", context);
+        assertTrue(html.contains("see Porto, Thomas!"));
+        assertFalse(html.contains("Every detail planned just for you."));
 
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         PdfRendererBuilder builder = new PdfRendererBuilder();

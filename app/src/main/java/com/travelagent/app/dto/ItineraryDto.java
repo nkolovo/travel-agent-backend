@@ -28,6 +28,7 @@ public class ItineraryDto {
     private String imageName;
     private String coverImageUrl;
     private String notes;
+    private String coverNote;
 
     public ItineraryDto() {
     }
@@ -55,7 +56,7 @@ public class ItineraryDto {
     public ItineraryDto(Long id, String name, String agent, LocalDate createdDate, LocalDateTime editedDate,
             LocalDate dateSold, String reservationNumber, String leadName, int numTravelers, LocalDate arrivalDate,
             LocalDate departureDate, int tripPrice, int netPrice, String status, boolean docsSent, String imageName,
-            String notes) {
+            String notes, String coverNote) {
         this.id = id;
         this.name = name;
         this.agent = agent;
@@ -73,6 +74,7 @@ public class ItineraryDto {
         this.docsSent = docsSent;
         this.imageName = imageName;
         this.notes = notes;
+        this.coverNote = coverNote;
     }
 
     public Long getId() {
@@ -233,5 +235,13 @@ public class ItineraryDto {
 
     public void setNotes(String notes) {
         this.notes = notes;
+    }
+
+    public String getCoverNote() {
+        return coverNote;
+    }
+
+    public void setCoverNote(String coverNote) {
+        this.coverNote = coverNote;
     }
 }
