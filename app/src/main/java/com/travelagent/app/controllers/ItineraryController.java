@@ -96,6 +96,26 @@ public class ItineraryController {
         return ResponseEntity.ok("Itinerary updated successfully.");
     }
 
+    @PatchMapping("/{id}/status")
+    public ResponseEntity<String> updateStatus(@PathVariable Long id, @RequestBody Map<String, Object> body) {
+        Object status = body.get("status");
+        if (!(status instanceof String) || !itineraryService.updateStatus(id, (String) status)) {
+            return ResponseEntity.badRequest()
+                    .body("Status must be one of " + String.join(", ", ItineraryService.ALLOWED_STATUSES));
+        }
+        return ResponseEntity.ok("Status updated.");
+    }
+
+    @PatchMapping("/{id}/docs-sent")
+    public ResponseEntity<String> updateDocsSent(@PathVariable Long id, @RequestBody Map<String, Object> body) {
+        Object docsSent = body.get("docsSent");
+        if (!(docsSent instanceof Boolean)) {
+            return ResponseEntity.badRequest().body("docsSent must be true or false");
+        }
+        itineraryService.updateDocsSent(id, (Boolean) docsSent);
+        return ResponseEntity.ok("Travel docs sent updated.");
+    }
+
     @DeleteMapping("/delete/{id}")
     public void deleteItinerary(@PathVariable Long id) {
         itineraryService.deleteItinerary(id);
