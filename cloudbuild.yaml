@@ -1,9 +1,13 @@
 steps:
-  # Build the Docker image
+  # Build the Docker image, tagged with this commit so the deploy below uses
+  # exactly this build. When several merges land at once, their builds run in
+  # parallel, and deploying ":latest" could pick up another build's image.
   - name: "gcr.io/cloud-builders/docker"
     args:
       [
         "build",
+        "-t",
+        "gcr.io/vital-defender-436715-h2/travel-agent-backend:$COMMIT_SHA",
         "-t",
         "gcr.io/vital-defender-436715-h2/travel-agent-backend:latest",
         ".",
@@ -12,7 +16,7 @@ steps:
   # Push the image
   - name: "gcr.io/cloud-builders/docker"
     args:
-      ["push", "gcr.io/vital-defender-436715-h2/travel-agent-backend:latest"]
+      ["push", "gcr.io/vital-defender-436715-h2/travel-agent-backend:$COMMIT_SHA"]
 
   # Deploy to Cloud Run
   - name: "gcr.io/google.com/cloudsdktool/cloud-sdk"
@@ -23,7 +27,7 @@ steps:
         "deploy",
         "travel-agent-app",
         "--image",
-        "gcr.io/vital-defender-436715-h2/travel-agent-backend:latest",
+        "gcr.io/vital-defender-436715-h2/travel-agent-backend:$COMMIT_SHA",
         "--region",
         "europe-west8",
         "--platform",
@@ -38,6 +42,7 @@ steps:
       ]
 
 images:
+  - "gcr.io/vital-defender-436715-h2/travel-agent-backend:$COMMIT_SHA"
   - "gcr.io/vital-defender-436715-h2/travel-agent-backend:latest"
 
 options:
