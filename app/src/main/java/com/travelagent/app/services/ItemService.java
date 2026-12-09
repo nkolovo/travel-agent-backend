@@ -172,6 +172,11 @@ public class ItemService {
         return countryNames;
     }
 
+    /** Every location with the country it's in. */
+    public List<Location> getLocationEntities() {
+        return locationRepository.findAll();
+    }
+
     public List<String> getLocations() {
         List<Location> locations = locationRepository.findAll();
         List<String> locationNames = locations.stream()

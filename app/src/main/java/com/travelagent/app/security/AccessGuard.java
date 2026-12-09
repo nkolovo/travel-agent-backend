@@ -133,11 +133,27 @@ public class AccessGuard {
     }
 
     /**
-     * Items and suppliers are shared by country: a planner sees their own, every one tagged
-     * with a country they cover, and untagged ones (shared with everybody).
+     * Whether this user only works in the countries assigned to them: every Planner. Managers
+     * and Developers work in all countries. A planner with no countries assigned sees none
+     * until a manager assigns some on the Team page.
+     */
+    public static boolean limitedToCountries(User user) {
+        return !Roles.atLeast(roleOf(user), Roles.MANAGER);
+    }
+
+    /** Whether this country is one the user may pick (for items, locations and suppliers). */
+    public static boolean canUseCountry(User user, String country) {
+        return !limitedToCountries(user) || coversCountry(user, country);
+    }
+
+    /**
+     * Items and suppliers are shared by country: a planner sees every one tagged with a
+     * country they cover (their own included) and untagged ones, which name no country.
+     * Even their own items in other countries stay hidden, so a planner only ever sees
+     * their permitted countries.
      */
     public static boolean canSeeShared(User user, String country, String createdBy) {
-        return isCreator(user, createdBy) || country == null || country.isBlank() || coversCountry(user, country);
+        return country == null || country.isBlank() || coversCountry(user, country);
     }
 
     /** Only whoever added an item or supplier, or a Manager or Developer, may change or remove it. */
@@ -145,16 +161,22 @@ public class AccessGuard {
         return Roles.atLeast(roleOf(user), Roles.MANAGER) || isCreator(user, createdBy);
     }
 
-    /** A Template is visible to planners who cover any country its activities are in. */
+    /** A Template is visible to planners who cover every country its activities are in (none tagged = owner and managers only). */
     public static boolean canSeeTemplate(User user, java.util.Collection<String> templateCountries) {
         if (Roles.atLeast(roleOf(user), Roles.MANAGER)) {
             return true;
         }
-        return templateCountries != null && templateCountries.stream()
-                .anyMatch(country -> country != null && !country.isBlank() && coversCountry(user, country));
+        if (templateCountries == null) {
+            return false;
+        }
+        java.util.List<String> named = templateCountries.stream()
+                .filter(country -> country != null && !country.isBlank())
+                .toList();
+        // A planner sees another planner's Template only if they cover every country it visits.
+        return !named.isEmpty() && named.stream().allMatch(country -> coversCountry(user, country));
     }
 
-    /** Ids of the Templates (other planners' included) that this user covers a country of. */
+    /** Ids of the Templates (other planners' included) whose every country this user covers. */
     public java.util.Set<Long> visibleTemplateIds(User user, String templateStatus) {
         java.util.Map<Long, java.util.Set<String>> countriesById = new java.util.HashMap<>();
         for (Object[] row : dateItemRepository.findItineraryCountriesByStatus(templateStatus)) {

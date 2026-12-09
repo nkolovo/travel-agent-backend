@@ -73,6 +73,7 @@ class SharedLibraryAccessTest {
         signIn(anna);
         signIn(ben);
         signIn(user("chris", "MANAGER"));
+        signIn(user("carl", "PLANNER")); // no countries assigned yet
 
         when(itemService.getAllItems()).thenReturn(List.of(
                 item(1L, "Croatia", "ben"), item(2L, "Italy", "anna"), item(3L, "Switzerland", "ben"),
@@ -107,11 +108,53 @@ class SharedLibraryAccessTest {
                 .andExpect(jsonPath("$[1].editable").value(true))
                 .andExpect(jsonPath("$[2].id").value(4));
         mvc.perform(as(get("/api/items"), "chris")).andExpect(jsonPath("$.length()").value(4));
+        // Ben's own Swiss item stays visible to him because he covers Switzerland; Carl, with no
+        // countries, only sees the untagged item
+        mvc.perform(as(get("/api/items"), "ben")).andExpect(jsonPath("$.length()").value(3));
+        mvc.perform(as(get("/api/items"), "carl"))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(4));
 
         mvc.perform(as(post("/api/items/remove/1"), "anna")).andExpect(status().isForbidden());
         verify(itemService, never()).removeItem(any());
         mvc.perform(as(post("/api/items/remove/1"), "ben")).andExpect(status().isOk());
         mvc.perform(as(post("/api/items/remove/1"), "chris")).andExpect(status().isOk());
+    }
+
+    @Test
+    void plannersOnlyPickTheirOwnCountriesAndLocations() throws Exception {
+        when(itemService.getCountries()).thenReturn(List.of("Croatia", "Greece", "Italy"));
+        com.travelagent.app.models.Country croatia = new com.travelagent.app.models.Country();
+        croatia.setName("Croatia");
+        com.travelagent.app.models.Country greece = new com.travelagent.app.models.Country();
+        greece.setName("Greece");
+        com.travelagent.app.models.Location split = new com.travelagent.app.models.Location();
+        split.setName("Split");
+        split.setCountry(croatia);
+        com.travelagent.app.models.Location athens = new com.travelagent.app.models.Location();
+        athens.setName("Athens");
+        athens.setCountry(greece);
+        when(itemService.getLocationEntities()).thenReturn(List.of(split, athens));
+
+        mvc.perform(as(get("/api/items/countries"), "anna"))
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0]").value("Croatia"))
+                .andExpect(jsonPath("$[1]").value("Italy"));
+        mvc.perform(as(get("/api/items/countries"), "chris")).andExpect(jsonPath("$.length()").value(3));
+        // A planner with no countries assigned sees none, rather than all of them
+        mvc.perform(as(get("/api/items/countries"), "carl")).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(as(get("/api/items/locations/by-country"), "carl")).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(as(get("/api/items/locations/by-country"), "anna"))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].name").value("Split"))
+                .andExpect(jsonPath("$[0].country").value("Croatia"));
+
+        mvc.perform(as(post("/api/items/add/country/Spain"), "anna")).andExpect(status().isForbidden());
+        mvc.perform(as(post("/api/items/add/location/Greece/Athens"), "anna")).andExpect(status().isForbidden());
+        mvc.perform(as(post("/api/items/add/location/Croatia/Hvar"), "anna")).andExpect(status().isOk());
+        mvc.perform(as(post("/api/items/save"), "anna").contentType("application/json")
+                .content("{\"country\":\"Greece\",\"name\":\"x\"}")).andExpect(status().isForbidden());
+        verify(itemService, never()).saveItem(any(), any());
     }
 
     @Test

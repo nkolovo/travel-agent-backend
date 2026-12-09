@@ -43,6 +43,10 @@ public class SupplierController {
     @GetMapping("/company/{company}")
     public SupplierDto getSupplier(@PathVariable String company) {
         SupplierDto supplier = supplierService.getBySupplierCompany(company);
+        User user = accessGuard.currentUser();
+        if (!AccessGuard.canSeeShared(user, supplier.getCountry(), supplier.getCreatedBy())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Supplier not found");
+        }
         supplier.setEditable(AccessGuard.canEditShared(accessGuard.currentUser(), supplier.getCreatedBy()));
         return supplier;
     }
@@ -56,7 +60,12 @@ public class SupplierController {
         if (supplier.getCompany() == null || supplier.getCompany().isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "company is required");
         }
-        return supplierService.saveSupplier(supplier, accessGuard.currentUser());
+        User user = accessGuard.currentUser();
+        if (supplier.getCountry() != null && !supplier.getCountry().isBlank()
+                && !AccessGuard.canUseCountry(user, supplier.getCountry())) {
+            throw AccessGuard.forbidden("Suppliers can only be in your countries");
+        }
+        return supplierService.saveSupplier(supplier, user);
     }
 
     private void requireEditable(Long id) {
