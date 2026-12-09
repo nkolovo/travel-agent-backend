@@ -85,6 +85,20 @@ public class UserController {
         return UserDto.from(userService.saveUser(target));
     }
 
+    /**
+     * Sets the countries a planner covers. Body: {"countries": ["Croatia", "Italy"]}.
+     * They then see the items, suppliers and Templates tagged with those countries.
+     */
+    @PatchMapping("/{username}/countries")
+    public UserDto setCountries(@PathVariable String username, @RequestBody Map<String, Object> body) {
+        User target = userService.getUserByUsername(username);
+        if (!target.getUsername().equals(accessGuard.currentUser().getUsername())) {
+            accessGuard.requireCanManageAccount(target);
+        }
+        target.setCountries(AuthController.countriesFrom(body.get("countries")));
+        return UserDto.from(userService.saveUser(target));
+    }
+
     /** Updates an account's name and contact details (the planner card on PDFs uses them). */
     @PatchMapping("/{username}")
     public UserDto updateProfile(@PathVariable String username, @RequestBody Map<String, String> body) {

@@ -66,7 +66,7 @@ public class ItineraryController {
         this.dateItemService = dateItemService;
     }
 
-    /** Managers and Developers get every itinerary; Planners their own plus every Template. */
+    /** Managers and Developers get every itinerary; Planners their own plus Templates in their countries. */
     @GetMapping
     public List<ItineraryDto> getAllItineraries(@RequestParam(required = false) String reservationNumber,
             @RequestParam(required = false) String leadName) {
@@ -74,10 +74,17 @@ public class ItineraryController {
                 ? itineraryService.getItinerariesByFilters(reservationNumber, leadName)
                 : itineraryService.getAllItineraries();
         User currentUser = accessGuard.currentUser();
-        // Templates are shared starting points: every planner sees them so they can copy one
+        if (accessGuard.isManager()) {
+            return itineraries;
+        }
+        // Templates are shared by country: a planner also sees (to copy) other planners'
+        // Templates whose activities are in a country they cover
+        java.util.Set<Long> sharedTemplates = accessGuard.visibleTemplateIds(currentUser,
+                ItineraryService.TEMPLATE_STATUS);
         return itineraries.stream()
                 .filter(itinerary -> AccessGuard.canSeeAgent(currentUser, itinerary.getAgent())
-                        || ItineraryService.TEMPLATE_STATUS.equals(itinerary.getStatus()))
+                        || (ItineraryService.TEMPLATE_STATUS.equals(itinerary.getStatus())
+                                && sharedTemplates.contains(itinerary.getId())))
                 .toList();
     }
 
@@ -154,10 +161,10 @@ public class ItineraryController {
         return ResponseEntity.ok("Travel docs sent updated.");
     }
 
-    /** Managers and Developers only; Planners set an itinerary to Cancelled or Archived instead. */
+    /** Planners can delete their own itineraries; Managers and Developers any. */
     @DeleteMapping("/delete/{id}")
     public void deleteItinerary(@PathVariable Long id) {
-        accessGuard.requireManager();
+        accessGuard.requireItinerary(id);
         itineraryService.deleteItinerary(id);
     }
 
@@ -188,9 +195,11 @@ public class ItineraryController {
     @PostMapping("/{id}/copy")
     public ResponseEntity<ItineraryDto> copyItinerary(@PathVariable Long id,
             @AuthenticationPrincipal User currentUser) {
-        // Any planner may copy a Template; other itineraries only by whoever can see them
+        // A planner may copy a Template in a country they cover; anything else only if it's theirs
         Itinerary source = itineraryService.getEntityById(id);
-        if (!ItineraryService.TEMPLATE_STATUS.equals(source.getStatus())) {
+        boolean sharedTemplate = ItineraryService.TEMPLATE_STATUS.equals(source.getStatus())
+                && accessGuard.canSeeTemplate(accessGuard.currentUser(), id);
+        if (!sharedTemplate) {
             accessGuard.requireItinerary(id);
         }
         try {

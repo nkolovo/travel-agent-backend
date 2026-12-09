@@ -30,6 +30,10 @@ public class Item {
     private Set<String> imageNames = new HashSet<>();
 
     private boolean deleted = false;
+    // Username of the planner who added it; they (and managers) can change or remove it.
+    // Null for items added before ownership was tracked, which only managers can change.
+    @Column(name = "created_by")
+    private String createdBy;
 
     @ManyToOne
     @JoinColumn(name = "supplier_id")
@@ -145,5 +149,13 @@ public class Item {
 
     public void setSupplier(Supplier supplier) {
         this.supplier = supplier;
+    }
+
+    public String getCreatedBy() {
+        return createdBy;
+    }
+
+    public void setCreatedBy(String createdBy) {
+        this.createdBy = createdBy;
     }
 }

@@ -115,6 +115,65 @@ public class AccessGuard {
         return dateItem;
     }
 
+    /** Whether this user added the item or supplier (createdBy is a username). */
+    public static boolean isCreator(User user, String createdBy) {
+        return user != null && createdBy != null && createdBy.equalsIgnoreCase(user.getUsername());
+    }
+
+    /** Whether one of the planner's countries matches (case-insensitive). Managers cover all. */
+    public static boolean coversCountry(User user, String country) {
+        if (Roles.atLeast(roleOf(user), Roles.MANAGER)) {
+            return true;
+        }
+        if (user == null || user.getCountries() == null || country == null) {
+            return false;
+        }
+        String wanted = country.trim();
+        return user.getCountries().stream().anyMatch(c -> c != null && c.trim().equalsIgnoreCase(wanted));
+    }
+
+    /**
+     * Items and suppliers are shared by country: a planner sees their own, every one tagged
+     * with a country they cover, and untagged ones (shared with everybody).
+     */
+    public static boolean canSeeShared(User user, String country, String createdBy) {
+        return isCreator(user, createdBy) || country == null || country.isBlank() || coversCountry(user, country);
+    }
+
+    /** Only whoever added an item or supplier, or a Manager or Developer, may change or remove it. */
+    public static boolean canEditShared(User user, String createdBy) {
+        return Roles.atLeast(roleOf(user), Roles.MANAGER) || isCreator(user, createdBy);
+    }
+
+    /** A Template is visible to planners who cover any country its activities are in. */
+    public static boolean canSeeTemplate(User user, java.util.Collection<String> templateCountries) {
+        if (Roles.atLeast(roleOf(user), Roles.MANAGER)) {
+            return true;
+        }
+        return templateCountries != null && templateCountries.stream()
+                .anyMatch(country -> country != null && !country.isBlank() && coversCountry(user, country));
+    }
+
+    /** Ids of the Templates (other planners' included) that this user covers a country of. */
+    public java.util.Set<Long> visibleTemplateIds(User user, String templateStatus) {
+        java.util.Map<Long, java.util.Set<String>> countriesById = new java.util.HashMap<>();
+        for (Object[] row : dateItemRepository.findItineraryCountriesByStatus(templateStatus)) {
+            countriesById.computeIfAbsent((Long) row[0], id -> new java.util.HashSet<>()).add((String) row[1]);
+        }
+        java.util.Set<Long> visible = new java.util.HashSet<>();
+        countriesById.forEach((id, countries) -> {
+            if (canSeeTemplate(user, countries)) {
+                visible.add(id);
+            }
+        });
+        return visible;
+    }
+
+    /** Whether this user may see (and so copy) a Template that belongs to someone else. */
+    public boolean canSeeTemplate(User user, Long itineraryId) {
+        return canSeeTemplate(user, dateItemRepository.findCountriesByItineraryId(itineraryId));
+    }
+
     /** Whether the actor may give an account this role. */
     public static boolean canAssignRole(User actor, String role) {
         String actorRole = roleOf(actor);

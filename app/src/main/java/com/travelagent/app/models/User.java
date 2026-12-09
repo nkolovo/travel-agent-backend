@@ -1,7 +1,9 @@
 package com.travelagent.app.models;
 
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -31,6 +33,11 @@ public class User implements UserDetails {
     private String phoneNumber;
     // Deactivated accounts can't sign in and their open sessions stop working; null counts as active
     private Boolean active;
+    // Countries this planner covers: they see the items, suppliers and templates tagged with them
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "user_countries", joinColumns = @JoinColumn(name = "user_id"))
+    @Column(name = "country")
+    private Set<String> countries = new HashSet<>();
 
     @ManyToOne
     @JoinColumn(name = "role_id")

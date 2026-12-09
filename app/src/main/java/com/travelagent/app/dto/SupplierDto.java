@@ -8,6 +8,10 @@ public class SupplierDto {
     private String email;
     private String url;
     private boolean deleted;
+    private String country;
+    private String createdBy;
+    // Whether the signed-in user may change or remove this supplier (set by SupplierController)
+    private Boolean editable;
 
     public SupplierDto() {
     }
@@ -76,5 +80,29 @@ public class SupplierDto {
 
     public void setDeleted(boolean deleted) {
         this.deleted = deleted;
+    }
+
+    public String getCountry() {
+        return country;
+    }
+
+    public void setCountry(String country) {
+        this.country = country;
+    }
+
+    public String getCreatedBy() {
+        return createdBy;
+    }
+
+    public void setCreatedBy(String createdBy) {
+        this.createdBy = createdBy;
+    }
+
+    public Boolean getEditable() {
+        return editable;
+    }
+
+    public void setEditable(Boolean editable) {
+        this.editable = editable;
     }
 }

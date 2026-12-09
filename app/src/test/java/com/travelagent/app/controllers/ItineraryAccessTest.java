@@ -43,7 +43,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import java.util.List;
 import java.util.Optional;
 
-/** Planners only reach their own itineraries; deleting and reassigning are for Managers and up. */
+/** Planners only reach their own itineraries (plus Templates in their countries, to copy). */
 @WebMvcTest(ItineraryController.class)
 @Import({ SecurityConfig.class, AccessGuard.class })
 class ItineraryAccessTest {
@@ -119,32 +119,53 @@ class ItineraryAccessTest {
     }
 
     @Test
-    void everyPlannerSeesAndCanCopyTemplates() throws Exception {
-        ItineraryDto template = dto(20L, "chris");
-        template.setStatus("Template");
-        when(itineraryService.getAllItineraries()).thenReturn(List.of(dto(10L, "anna"), template));
+    void plannersSeeAndCopyTemplatesInTheirCountriesOnly() throws Exception {
+        ben.setCountries(new java.util.HashSet<>(List.of("Croatia")));
+        ItineraryDto croatia = dto(20L, "chris");
+        croatia.setStatus("Template");
+        ItineraryDto italy = dto(21L, "chris");
+        italy.setStatus("Template");
+        when(itineraryService.getAllItineraries()).thenReturn(List.of(dto(10L, "anna"), croatia, italy));
+        when(dateItemRepository.findItineraryCountriesByStatus("Template")).thenReturn(List.of(
+                new Object[] { 20L, "Croatia" }, new Object[] { 20L, "Slovenia" }, new Object[] { 21L, "Italy" }));
         mvc.perform(as(get("/api/itineraries"), "ben"))
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].id").value(20));
+        mvc.perform(as(get("/api/itineraries"), "chris"))
+                .andExpect(jsonPath("$.length()").value(3));
 
-        Itinerary templateEntity = new Itinerary();
-        templateEntity.setId(20L);
-        templateEntity.setAgent("chris");
-        templateEntity.setStatus("Template");
-        when(itineraryService.getEntityById(20L)).thenReturn(templateEntity);
+        when(itineraryService.getEntityById(20L)).thenReturn(template(20L));
+        when(itineraryService.getEntityById(21L)).thenReturn(template(21L));
+        when(dateItemRepository.findCountriesByItineraryId(20L)).thenReturn(List.of("Croatia"));
+        when(dateItemRepository.findCountriesByItineraryId(21L)).thenReturn(List.of("Italy"));
+        when(itineraryRepository.findById(21L)).thenReturn(Optional.of(template(21L)));
         Itinerary annas = itineraryRepository.findById(10L).get();
         when(itineraryService.getEntityById(10L)).thenReturn(annas);
+
         mvc.perform(as(post("/api/itineraries/20/copy"), "ben")).andExpect(status().isCreated());
+        mvc.perform(as(post("/api/itineraries/21/copy"), "ben")).andExpect(status().isForbidden());
         mvc.perform(as(post("/api/itineraries/10/copy"), "ben")).andExpect(status().isForbidden());
+        // Seeing a Template doesn't let another planner open or change it
+        when(itineraryRepository.findById(20L)).thenReturn(Optional.of(template(20L)));
+        mvc.perform(as(get("/api/itineraries/20"), "ben")).andExpect(status().isForbidden());
     }
 
     @Test
-    void onlyManagersAndDevelopersDeleteItineraries() throws Exception {
-        mvc.perform(as(delete("/api/itineraries/delete/10"), "anna")).andExpect(status().isForbidden());
+    void plannersDeleteOnlyTheirOwnItineraries() throws Exception {
+        mvc.perform(as(delete("/api/itineraries/delete/10"), "ben")).andExpect(status().isForbidden());
         verify(itineraryService, never()).deleteItinerary(any());
 
+        mvc.perform(as(delete("/api/itineraries/delete/10"), "anna")).andExpect(status().isOk());
         mvc.perform(as(delete("/api/itineraries/delete/10"), "chris")).andExpect(status().isOk());
         mvc.perform(as(delete("/api/itineraries/delete/10"), "dev")).andExpect(status().isOk());
+    }
+
+    private static Itinerary template(Long id) {
+        Itinerary template = new Itinerary();
+        template.setId(id);
+        template.setAgent("chris");
+        template.setStatus("Template");
+        return template;
     }
 
     @Test

@@ -46,12 +46,12 @@ public class AuthController {
      * except Developers.
      */
     @PostMapping("/register")
-    public String register(@RequestBody Map<String, String> request) {
-        String username = request.get("username");
-        String password = request.get("password");
+    public String register(@RequestBody Map<String, Object> request) {
+        String username = text(request, "username");
+        String password = text(request, "password");
         requireNonBlank(username, "username");
         requireNonBlank(password, "password");
-        String roleName = Roles.normalize(request.getOrDefault("role", Roles.PLANNER));
+        String roleName = Roles.normalize(request.get("role") == null ? Roles.PLANNER : text(request, "role"));
         accessGuard.requireCanAssignRole(roleName);
         if (userService.findByUsername(username.trim()).isPresent()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "That username is taken");
@@ -60,9 +60,10 @@ public class AuthController {
         User user = new User();
         user.setUsername(username.trim());
         user.setPassword(passwordEncoder.encode(password));
-        user.setFullName(blankToNull(request.get("fullName")));
-        user.setEmail(blankToNull(request.get("email")));
-        user.setPhoneNumber(blankToNull(request.get("phoneNumber")));
+        user.setFullName(blankToNull(text(request, "fullName")));
+        user.setEmail(blankToNull(text(request, "email")));
+        user.setPhoneNumber(blankToNull(text(request, "phoneNumber")));
+        user.setCountries(countriesFrom(request.get("countries")));
         user.setActive(true);
         Role role = roleService.findByName(roleName);
         user.setRole(role);
@@ -89,6 +90,26 @@ public class AuthController {
         if (value == null || value.isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, field + " is required");
         }
+    }
+
+    private static String text(Map<String, Object> request, String key) {
+        Object value = request.get(key);
+        return value == null ? null : value.toString();
+    }
+
+    /** Reads a JSON list of country names into a set, trimming and dropping blanks. */
+    static java.util.Set<String> countriesFrom(Object value) {
+        java.util.Set<String> countries = new java.util.HashSet<>();
+        if (value instanceof java.util.Collection<?> list) {
+            for (Object country : list) {
+                if (country != null && !country.toString().isBlank()) {
+                    countries.add(country.toString().trim());
+                }
+            }
+        } else if (value != null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "countries must be a list");
+        }
+        return countries;
     }
 
     private static String blankToNull(String value) {

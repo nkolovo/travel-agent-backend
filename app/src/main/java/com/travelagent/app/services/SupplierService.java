@@ -1,5 +1,10 @@
 package com.travelagent.app.services;
 
+import com.travelagent.app.models.User;
+import com.travelagent.app.security.AccessGuard;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+
 import com.travelagent.app.dto.SupplierDto;
 import com.travelagent.app.models.Supplier;
 import com.travelagent.app.repositories.SupplierRepository;
@@ -48,19 +53,43 @@ public class SupplierService {
         }
     }
 
-    /** Whether a supplier with this company name exists, including one that was removed. */
-    public boolean companyExists(String company) {
-        return company != null && supplierRepository.findByCompany(company).isPresent();
-    }
-
-    public Long saveSupplier(SupplierDto supplier) {
-        Supplier supplierToSave = mapToSupplier(supplier);
-        // If supplier company already exists, update it
+    /**
+     * Adds a supplier, or updates the one with the same company name. A new supplier records
+     * this user as its creator and takes the given country (or the planner's only country).
+     * An existing one may only be changed by its creator or a Manager/Developer.
+     */
+    public Long saveSupplier(SupplierDto supplier, User actor) {
         Optional<Supplier> existingSupplier = supplierRepository.findByCompany(supplier.getCompany());
         if (existingSupplier.isPresent()) {
-            supplierToSave.setId(existingSupplier.get().getId());
+            Supplier existing = existingSupplier.get();
+            if (!AccessGuard.canEditShared(actor, existing.getCreatedBy())) {
+                throw AccessGuard.forbidden("Only the planner who added this supplier, or a manager, can change it");
+            }
+            existing.setName(supplier.getName());
+            existing.setNumber(supplier.getNumber());
+            existing.setEmail(supplier.getEmail());
+            existing.setUrl(supplier.getUrl());
+            if (supplier.getCountry() != null && !supplier.getCountry().isBlank()) {
+                existing.setCountry(supplier.getCountry().trim());
+            }
+            return supplierRepository.save(existing).getId();
         }
+        Supplier supplierToSave = mapToSupplier(supplier);
+        supplierToSave.setId(null);
+        supplierToSave.setCreatedBy(actor.getUsername());
+        String country = supplier.getCountry();
+        if ((country == null || country.isBlank()) && actor.getCountries() != null
+                && actor.getCountries().size() == 1) {
+            country = actor.getCountries().iterator().next();
+        }
+        supplierToSave.setCountry(country == null || country.isBlank() ? null : country.trim());
         return supplierRepository.save(supplierToSave).getId();
+    }
+
+    /** Loads a supplier, removed ones included; 404 when missing. */
+    public Supplier findAnyById(Long id) {
+        return supplierRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Supplier not found"));
     }
 
     public Supplier mapToSupplier(SupplierDto supplier) {
@@ -82,6 +111,8 @@ public class SupplierService {
         supplierDto.setNumber(supplier.getNumber());
         supplierDto.setEmail(supplier.getEmail());
         supplierDto.setUrl(supplier.getUrl());
+        supplierDto.setCountry(supplier.getCountry());
+        supplierDto.setCreatedBy(supplier.getCreatedBy());
         return supplierDto;
     }
 

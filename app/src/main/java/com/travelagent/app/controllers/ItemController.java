@@ -1,5 +1,9 @@
 package com.travelagent.app.controllers;
 
+import com.travelagent.app.models.Item;
+import com.travelagent.app.models.User;
+import com.travelagent.app.security.AccessGuard;
+
 import com.travelagent.app.dto.ItemDto;
 import com.travelagent.app.services.ItemService;
 import com.travelagent.app.services.GcsImageService;
@@ -24,29 +28,49 @@ public class ItemController {
     @Autowired
     private GcsImageService gcsImageService;
 
-    public ItemController(ItemService itemService) {
+    private final AccessGuard accessGuard;
+
+    public ItemController(ItemService itemService, AccessGuard accessGuard) {
         this.itemService = itemService;
+        this.accessGuard = accessGuard;
     }
 
+    /**
+     * Planners get their own items, items in the countries they cover and untagged ones;
+     * Managers and Developers get all. Each says whether the caller may change it.
+     */
     @GetMapping
     public List<ItemDto> getAllItems() {
-        return itemService.getAllItems();
+        User user = accessGuard.currentUser();
+        return itemService.getAllItems().stream()
+                .filter(item -> AccessGuard.canSeeShared(user, item.getCountry(), item.getCreatedBy()))
+                .peek(item -> item.setEditable(AccessGuard.canEditShared(user, item.getCreatedBy())))
+                .toList();
     }
 
+    /** Adds an item, or changes one (only its creator or a Manager/Developer may). */
     @PostMapping("/save")
     public Long saveItem(@RequestBody ItemDto item) {
-        Long id = itemService.saveItem(item);
-        return id;
+        return itemService.saveItem(item, accessGuard.currentUser());
     }
 
     @PostMapping("/remove/{id}")
     public void removeItem(@PathVariable Long id) {
+        requireEditable(id);
         itemService.removeItem(id);
     }
 
     @PostMapping("/restore/{id}")
     public void restoreItem(@PathVariable Long id) {
+        requireEditable(id);
         itemService.restoreItem(id);
+    }
+
+    private void requireEditable(Long id) {
+        Item item = itemService.findAnyById(id);
+        if (!AccessGuard.canEditShared(accessGuard.currentUser(), item.getCreatedBy())) {
+            throw AccessGuard.forbidden("Only the planner who added this item, or a manager, can change it");
+        }
     }
 
     @PostMapping("/{id}/upload-image")
@@ -56,6 +80,7 @@ public class ItemController {
             @RequestParam(value = "file", required = false) MultipartFile singleFile) {
 
         // Handle both single file and multiple files
+        requireEditable(id);
         MultipartFile[] filesToProcess;
 
         if (files != null && files.length > 0) {
@@ -140,7 +165,7 @@ public class ItemController {
                 System.out.println("Added file reference: " + fileName);
             }
 
-            itemService.saveItem(item);
+            itemService.saveItem(item, accessGuard.currentUser());
 
             System.out.println("Final imageNames for item: " + item.getImageNames());
 
