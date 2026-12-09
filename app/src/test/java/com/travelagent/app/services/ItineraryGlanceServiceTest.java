@@ -236,7 +236,7 @@ class ItineraryGlanceServiceTest {
         context.setVariable("plannerName", "Eleni Kostas");
         context.setVariable("plannerFirstName", "Eleni");
         context.setVariable("plannerInitials", "EK");
-        context.setVariable("plannerEmail", "eleni@personallytravel.com");
+        context.setVariable("plannerEmail", "eleni@travelpersonally.com");
         context.setVariable("plannerPhone", "+30 690 000 0000");
 
         String html = templateEngine().process("itinerary-glance-pdf", context);
@@ -266,7 +266,7 @@ class ItineraryGlanceServiceTest {
         lead.setLead(true);
         User planner = new User();
         planner.setFullName("Eleni Kostas");
-        planner.setEmail("eleni@personallytravel.com");
+        planner.setEmail("eleni@travelpersonally.com");
         planner.setPhoneNumber("+30 690 000 0000");
 
         Context context = new Context();
