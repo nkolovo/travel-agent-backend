@@ -3,6 +3,8 @@ package com.travelagent.app.controllers;
 import com.travelagent.app.models.User;
 import com.travelagent.app.models.Date;
 import com.travelagent.app.models.Traveler;
+import com.travelagent.app.models.Itinerary;
+import com.travelagent.app.security.AccessGuard;
 import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
 
 import com.travelagent.app.dto.DateDto;
@@ -45,6 +47,7 @@ public class ItineraryController {
     private final ItineraryService itineraryService;
     private final DateItemService dateItemService;
     private final UserService userService;
+    private final AccessGuard accessGuard;
 
     @Autowired
     private GcsImageService gcsImageService;
@@ -56,24 +59,38 @@ public class ItineraryController {
     private ItineraryGlanceService itineraryGlanceService;
 
     public ItineraryController(ItineraryService itineraryService, UserService userService,
-            DateItemService dateItemService) {
+            DateItemService dateItemService, AccessGuard accessGuard) {
+        this.accessGuard = accessGuard;
         this.itineraryService = itineraryService;
         this.userService = userService;
         this.dateItemService = dateItemService;
     }
 
+    /** Managers and Developers get every itinerary; Planners their own plus Templates in their countries. */
     @GetMapping
     public List<ItineraryDto> getAllItineraries(@RequestParam(required = false) String reservationNumber,
             @RequestParam(required = false) String leadName) {
-        if (reservationNumber != null || leadName != null) {
-            return itineraryService.getItinerariesByFilters(reservationNumber, leadName);
-        } else {
-            return itineraryService.getAllItineraries();
+        List<ItineraryDto> itineraries = reservationNumber != null || leadName != null
+                ? itineraryService.getItinerariesByFilters(reservationNumber, leadName)
+                : itineraryService.getAllItineraries();
+        User currentUser = accessGuard.currentUser();
+        if (accessGuard.isManager()) {
+            return itineraries;
         }
+        // Templates are shared by country: a planner also sees (to copy) other planners'
+        // Templates whose activities are in a country they cover
+        java.util.Set<Long> sharedTemplates = accessGuard.visibleTemplateIds(currentUser,
+                ItineraryService.TEMPLATE_STATUS);
+        return itineraries.stream()
+                .filter(itinerary -> AccessGuard.canSeeAgent(currentUser, itinerary.getAgent())
+                        || (ItineraryService.TEMPLATE_STATUS.equals(itinerary.getStatus())
+                                && sharedTemplates.contains(itinerary.getId())))
+                .toList();
     }
 
     @GetMapping("/{id}")
     public ItineraryDto getItineraryById(@PathVariable Long id) {
+        accessGuard.requireItinerary(id);
         ItineraryDto itineraryDto = itineraryService.getItineraryById(id);
         if (itineraryDto.getImageName() != null) {
             String signedUrl = gcsImageService.getSignedUrl(itineraryDto.getImageName());
@@ -84,6 +101,11 @@ public class ItineraryController {
 
     @PostMapping("/create")
     public ResponseEntity<Map<String, Long>> createItinerary(@RequestBody ItineraryDto itineraryDto) {
+        // Planners always create for themselves; Managers may create one for another planner
+        User currentUser = accessGuard.currentUser();
+        if (!accessGuard.isManager() || itineraryDto.getAgent() == null || itineraryDto.getAgent().isBlank()) {
+            itineraryDto.setAgent(currentUser.getUsername());
+        }
         Map<HttpStatus, Long> result = itineraryService.createItinerary(itineraryDto);
 
         HttpStatus status = result.keySet().iterator().next();
@@ -94,12 +116,17 @@ public class ItineraryController {
 
     @PatchMapping("/update")
     public ResponseEntity<String> updateItinerary(@RequestBody Map<String, Object> updates) {
+        if (!(updates.get("itineraryId") instanceof Number itineraryId)) {
+            return ResponseEntity.badRequest().body("itineraryId is required");
+        }
+        accessGuard.requireItinerary(itineraryId.longValue());
         itineraryService.updateItinerary(updates);
         return ResponseEntity.ok("Itinerary updated successfully.");
     }
 
     @PatchMapping("/{id}/status")
     public ResponseEntity<String> updateStatus(@PathVariable Long id, @RequestBody Map<String, Object> body) {
+        accessGuard.requireItinerary(id);
         Object status = body.get("status");
         if (!(status instanceof String) || !itineraryService.updateStatus(id, (String) status)) {
             return ResponseEntity.badRequest()
@@ -110,6 +137,7 @@ public class ItineraryController {
 
     @PatchMapping("/{id}/cover-note")
     public ResponseEntity<String> updateCoverNote(@PathVariable Long id, @RequestBody Map<String, Object> body) {
+        accessGuard.requireItinerary(id);
         Object coverNote = body.get("coverNote");
         if (coverNote != null && !(coverNote instanceof String)) {
             return ResponseEntity.badRequest().body("coverNote must be text");
@@ -124,6 +152,7 @@ public class ItineraryController {
 
     @PatchMapping("/{id}/docs-sent")
     public ResponseEntity<String> updateDocsSent(@PathVariable Long id, @RequestBody Map<String, Object> body) {
+        accessGuard.requireItinerary(id);
         Object docsSent = body.get("docsSent");
         if (!(docsSent instanceof Boolean)) {
             return ResponseEntity.badRequest().body("docsSent must be true or false");
@@ -132,9 +161,29 @@ public class ItineraryController {
         return ResponseEntity.ok("Travel docs sent updated.");
     }
 
+    /** Planners can delete their own itineraries; Managers and Developers any. */
     @DeleteMapping("/delete/{id}")
     public void deleteItinerary(@PathVariable Long id) {
+        accessGuard.requireItinerary(id);
         itineraryService.deleteItinerary(id);
+    }
+
+    /**
+     * Reassigns an itinerary to another planner (Managers and Developers only).
+     * Body: {"username": "..."}. The new planner's details then appear on its PDFs.
+     */
+    @PatchMapping("/{id}/planner")
+    public ResponseEntity<String> reassignPlanner(@PathVariable Long id, @RequestBody Map<String, Object> body) {
+        accessGuard.requireManager();
+        if (!(body.get("username") instanceof String username) || username.isBlank()) {
+            return ResponseEntity.badRequest().body("username is required");
+        }
+        User planner = userService.getUserByUsername(username.trim());
+        if (!planner.isEnabled()) {
+            return ResponseEntity.badRequest().body("That account is deactivated");
+        }
+        itineraryService.reassignPlanner(id, planner);
+        return ResponseEntity.ok("Itinerary reassigned.");
     }
 
     @GetMapping("latest-reservation")
@@ -146,6 +195,13 @@ public class ItineraryController {
     @PostMapping("/{id}/copy")
     public ResponseEntity<ItineraryDto> copyItinerary(@PathVariable Long id,
             @AuthenticationPrincipal User currentUser) {
+        // A planner may copy a Template in a country they cover; anything else only if it's theirs
+        Itinerary source = itineraryService.getEntityById(id);
+        boolean sharedTemplate = ItineraryService.TEMPLATE_STATUS.equals(source.getStatus())
+                && accessGuard.canSeeTemplate(accessGuard.currentUser(), id);
+        if (!sharedTemplate) {
+            accessGuard.requireItinerary(id);
+        }
         try {
             return ResponseEntity.status(HttpStatus.CREATED).body(itineraryService.copyItinerary(id, currentUser));
         } catch (RuntimeException e) {
@@ -156,6 +212,7 @@ public class ItineraryController {
 
     @PostMapping("/{id}/upload-image")
     public ResponseEntity<String> uploadImage(@PathVariable Long id, @RequestParam("file") MultipartFile file) {
+        accessGuard.requireItinerary(id);
         HttpStatus status = itineraryService.uploadItineraryImage(id, file);
         if (status == HttpStatus.OK) {
             return ResponseEntity.ok("Image uploaded successfully!");
@@ -168,36 +225,46 @@ public class ItineraryController {
 
     @PostMapping("/add/date/{itineraryId}")
     public Date AddDateToItinerary(@PathVariable Long itineraryId, @RequestBody DateDto date) {
+        accessGuard.requireItinerary(itineraryId);
         return itineraryService.addDateToItinerary(itineraryId, date);
     }
 
     @PatchMapping("/update/date")
     public DateDto UpdateDateForItinerary(@RequestBody DateDto date) {
+        accessGuard.requireDate(date.getId());
         return itineraryService.updateDateForItinerary(date);
     }
 
     @PostMapping("/remove/date/{dateId}/{itineraryId}")
     public boolean RemoveDateFromItinerary(@PathVariable Long dateId, @PathVariable Long itineraryId) {
+        requireDateInItinerary(dateId, itineraryId);
         return itineraryService.removeDateFromItinerary(dateId, itineraryId);
     }
 
     @PostMapping("/{itineraryId}/notes/save")
     public boolean saveNotesToItinerary(@PathVariable Long itineraryId, @RequestBody String notes) {
+        accessGuard.requireItinerary(itineraryId);
         return itineraryService.saveNotesToItinerary(itineraryId, notes);
     }
 
     @GetMapping("/{itineraryId}/travelers")
     public List<Traveler> getTravelers(@PathVariable Long itineraryId) {
+        accessGuard.requireItinerary(itineraryId);
         return itineraryService.getTravelersForItinerary(itineraryId);
     }
 
     @PostMapping("/{itineraryId}/traveler")
     public Long saveTraveler(@PathVariable Long itineraryId, @RequestBody TravelerDto traveler) {
+        Itinerary itinerary = accessGuard.requireItinerary(itineraryId);
+        if (traveler.getId() != null) {
+            requireTravelerInItinerary(traveler.getId(), itinerary);
+        }
         return itineraryService.saveTravelerToItinerary(itineraryId, traveler);
     }
 
     @DeleteMapping("/{itineraryId}/traveler/{travelerId}")
     public void removeTraveler(@PathVariable Long itineraryId, @PathVariable Long travelerId) {
+        requireTravelerInItinerary(travelerId, accessGuard.requireItinerary(itineraryId));
         itineraryService.removeTravelerFromItinerary(itineraryId, travelerId);
     }
 
@@ -458,6 +525,7 @@ public class ItineraryController {
             @RequestParam(required = false, defaultValue = "false") boolean preview,
             @RequestParam(required = false, defaultValue = "full") String format) {
         System.out.println("=== getPdf called: id=" + id + ", preview=" + preview + ", format=" + format + " ===");
+        accessGuard.requireItinerary(id);
         try {
             boolean glance = "glance".equalsIgnoreCase(format);
             String html = glance ? generateGlanceHtml(id) : generatePdfHtml(id);
@@ -498,6 +566,7 @@ public class ItineraryController {
 
     @PostMapping("generate-shareable-link/{id}")
     public ResponseEntity<Map<String, String>> generateShareableLink(@PathVariable Long id) {
+        accessGuard.requireItinerary(id);
         try {
             String html = generatePdfHtml(id);
             byte[] pdfBytes = renderPdf(html);
@@ -552,6 +621,22 @@ public class ItineraryController {
             System.err.println("Failed to redirect to shared PDF: " + e.getMessage());
             e.printStackTrace();
             return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        }
+    }
+
+    /** A day id and itinerary id sent together must match, and the itinerary must be the caller's. */
+    private void requireDateInItinerary(Long dateId, Long itineraryId) {
+        Date date = accessGuard.requireDate(dateId);
+        if (!date.getItinerary().getId().equals(itineraryId)) {
+            throw AccessGuard.forbidden("That day belongs to another itinerary");
+        }
+    }
+
+    private static void requireTravelerInItinerary(Long travelerId, Itinerary itinerary) {
+        boolean belongs = itinerary.getTravelers() != null && itinerary.getTravelers().stream()
+                .anyMatch(t -> travelerId.equals(t.getId()));
+        if (!belongs) {
+            throw AccessGuard.forbidden("That traveler belongs to another itinerary");
         }
     }
 

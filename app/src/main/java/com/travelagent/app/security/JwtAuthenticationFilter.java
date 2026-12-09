@@ -36,7 +36,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (username != null && SecurityContextHolder.getContext().getAuthentication() == null) {
             com.travelagent.app.models.User user = userRepository.findByUsername(username).orElse(null);
 
-            if (user == null) {
+            // Deactivated accounts, and accounts whose password was reset (they must choose a new
+            // one first), are treated as signed out, even with a token that hasn't expired
+            if (user == null || !user.isEnabled() || Boolean.TRUE.equals(user.getMustChangePassword())) {
                 chain.doFilter(request, response);
                 return;
             }

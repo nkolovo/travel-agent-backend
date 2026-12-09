@@ -19,6 +19,9 @@ public class ItemDto {
     private String supplierEmail;
     private String supplierUrl;
     private String notes;
+    private String createdBy;
+    // Whether the signed-in user may change or remove this item (set by ItemController)
+    private Boolean editable;
 
     public ItemDto() {
     }
@@ -183,5 +186,21 @@ public class ItemDto {
 
     public void setNotes(String notes) {
         this.notes = notes;
+    }
+
+    public String getCreatedBy() {
+        return createdBy;
+    }
+
+    public void setCreatedBy(String createdBy) {
+        this.createdBy = createdBy;
+    }
+
+    public Boolean getEditable() {
+        return editable;
+    }
+
+    public void setEditable(Boolean editable) {
+        this.editable = editable;
     }
 }

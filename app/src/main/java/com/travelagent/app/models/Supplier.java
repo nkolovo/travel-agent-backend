@@ -24,6 +24,11 @@ public class Supplier {
     private String email;
     private String url;
     private boolean deleted = false;
+    // Planners see suppliers in the countries they cover; null means shared with everyone
+    private String country;
+    // Username of the planner who added it; null for suppliers added before ownership was tracked
+    @Column(name = "created_by")
+    private String createdBy;
 
     @OneToMany(mappedBy = "supplier", cascade = { CascadeType.PERSIST, CascadeType.MERGE })
     @JsonManagedReference("supplier-item")
@@ -87,5 +92,21 @@ public class Supplier {
 
     public void setItems(List<Item> items) {
         this.items = items;
+    }
+
+    public String getCountry() {
+        return country;
+    }
+
+    public void setCountry(String country) {
+        this.country = country;
+    }
+
+    public String getCreatedBy() {
+        return createdBy;
+    }
+
+    public void setCreatedBy(String createdBy) {
+        this.createdBy = createdBy;
     }
 }

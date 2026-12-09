@@ -118,6 +118,8 @@ public class ItineraryService {
     }
 
     public static final String DEFAULT_STATUS = "Active";
+    /** Itineraries with this status are shared starting points that every planner can copy. */
+    public static final String TEMPLATE_STATUS = "Template";
     public static final List<String> ALLOWED_STATUSES = List.of(
             "Active", "Sold", "Completed", "Cancelled", "Archived", "Template");
 
@@ -225,6 +227,14 @@ public class ItineraryService {
         Itinerary itinerary = getEntityById(itineraryId);
         String trimmed = coverNote == null ? null : coverNote.trim();
         itinerary.setCoverNote(trimmed == null || trimmed.isEmpty() ? null : trimmed);
+        itineraryRepository.save(itinerary);
+    }
+
+    /** Assigns an itinerary to another planner, who then sees it and appears on its PDFs. */
+    public void reassignPlanner(Long itineraryId, User planner) {
+        Itinerary itinerary = getEntityById(itineraryId);
+        itinerary.setUser(planner);
+        itinerary.setAgent(planner.getUsername());
         itineraryRepository.save(itinerary);
     }
 
