@@ -161,16 +161,22 @@ public class AccessGuard {
         return Roles.atLeast(roleOf(user), Roles.MANAGER) || isCreator(user, createdBy);
     }
 
-    /** A Template is visible to planners who cover any country its activities are in. */
+    /** A Template is visible to planners who cover every country its activities are in (none tagged = owner and managers only). */
     public static boolean canSeeTemplate(User user, java.util.Collection<String> templateCountries) {
         if (Roles.atLeast(roleOf(user), Roles.MANAGER)) {
             return true;
         }
-        return templateCountries != null && templateCountries.stream()
-                .anyMatch(country -> country != null && !country.isBlank() && coversCountry(user, country));
+        if (templateCountries == null) {
+            return false;
+        }
+        java.util.List<String> named = templateCountries.stream()
+                .filter(country -> country != null && !country.isBlank())
+                .toList();
+        // A planner sees another planner's Template only if they cover every country it visits.
+        return !named.isEmpty() && named.stream().allMatch(country -> coversCountry(user, country));
     }
 
-    /** Ids of the Templates (other planners' included) that this user covers a country of. */
+    /** Ids of the Templates (other planners' included) whose every country this user covers. */
     public java.util.Set<Long> visibleTemplateIds(User user, String templateStatus) {
         java.util.Map<Long, java.util.Set<String>> countriesById = new java.util.HashMap<>();
         for (Object[] row : dateItemRepository.findItineraryCountriesByStatus(templateStatus)) {

@@ -43,7 +43,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import java.util.List;
 import java.util.Optional;
 
-/** Planners only reach their own itineraries (plus Templates in their countries, to copy). */
+/** Planners only reach their own itineraries (plus Templates whose every country they cover, to copy). */
 @WebMvcTest(ItineraryController.class)
 @Import({ SecurityConfig.class, AccessGuard.class })
 class ItineraryAccessTest {
@@ -119,20 +119,26 @@ class ItineraryAccessTest {
     }
 
     @Test
-    void plannersSeeAndCopyTemplatesInTheirCountriesOnly() throws Exception {
+    void plannersSeeAndCopyTemplatesOnlyWhenTheyCoverEveryCountry() throws Exception {
         ben.setCountries(new java.util.HashSet<>(List.of("Croatia")));
         ItineraryDto croatia = dto(20L, "chris");
         croatia.setStatus("Template");
         ItineraryDto italy = dto(21L, "chris");
         italy.setStatus("Template");
-        when(itineraryService.getAllItineraries()).thenReturn(List.of(dto(10L, "anna"), croatia, italy));
+        ItineraryDto croatiaSlovenia = dto(22L, "chris");
+        croatiaSlovenia.setStatus("Template");
+        ItineraryDto untagged = dto(23L, "chris");
+        untagged.setStatus("Template");
+        when(itineraryService.getAllItineraries())
+                .thenReturn(List.of(dto(10L, "anna"), croatia, italy, croatiaSlovenia, untagged));
         when(dateItemRepository.findItineraryCountriesByStatus("Template")).thenReturn(List.of(
-                new Object[] { 20L, "Croatia" }, new Object[] { 20L, "Slovenia" }, new Object[] { 21L, "Italy" }));
+                new Object[] { 20L, "Croatia" }, new Object[] { 21L, "Italy" },
+                new Object[] { 22L, "Croatia" }, new Object[] { 22L, "Slovenia" }));
         mvc.perform(as(get("/api/itineraries"), "ben"))
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].id").value(20));
         mvc.perform(as(get("/api/itineraries"), "chris"))
-                .andExpect(jsonPath("$.length()").value(3));
+                .andExpect(jsonPath("$.length()").value(5));
 
         when(itineraryService.getEntityById(20L)).thenReturn(template(20L));
         when(itineraryService.getEntityById(21L)).thenReturn(template(21L));
@@ -144,6 +150,14 @@ class ItineraryAccessTest {
 
         mvc.perform(as(post("/api/itineraries/20/copy"), "ben")).andExpect(status().isCreated());
         mvc.perform(as(post("/api/itineraries/21/copy"), "ben")).andExpect(status().isForbidden());
+        when(itineraryService.getEntityById(22L)).thenReturn(template(22L));
+        when(itineraryRepository.findById(22L)).thenReturn(Optional.of(template(22L)));
+        when(dateItemRepository.findCountriesByItineraryId(22L)).thenReturn(List.of("Croatia", "Slovenia"));
+        mvc.perform(as(post("/api/itineraries/22/copy"), "ben")).andExpect(status().isForbidden());
+        when(itineraryService.getEntityById(23L)).thenReturn(template(23L));
+        when(itineraryRepository.findById(23L)).thenReturn(Optional.of(template(23L)));
+        when(dateItemRepository.findCountriesByItineraryId(23L)).thenReturn(List.of());
+        mvc.perform(as(post("/api/itineraries/23/copy"), "ben")).andExpect(status().isForbidden());
         mvc.perform(as(post("/api/itineraries/10/copy"), "ben")).andExpect(status().isForbidden());
         // Seeing a Template doesn't let another planner open or change it
         when(itineraryRepository.findById(20L)).thenReturn(Optional.of(template(20L)));
