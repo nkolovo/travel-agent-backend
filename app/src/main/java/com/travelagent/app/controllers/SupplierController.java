@@ -43,6 +43,10 @@ public class SupplierController {
     @GetMapping("/company/{company}")
     public SupplierDto getSupplier(@PathVariable String company) {
         SupplierDto supplier = supplierService.getBySupplierCompany(company);
+        User user = accessGuard.currentUser();
+        if (!AccessGuard.canSeeShared(user, supplier.getCountry(), supplier.getCreatedBy())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Supplier not found");
+        }
         supplier.setEditable(AccessGuard.canEditShared(accessGuard.currentUser(), supplier.getCreatedBy()));
         return supplier;
     }

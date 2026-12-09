@@ -95,6 +95,10 @@ public class UserController {
         if (!target.getUsername().equals(accessGuard.currentUser().getUsername())) {
             accessGuard.requireCanManageAccount(target);
         }
+        if (Roles.atLeast(AccessGuard.roleOf(target), Roles.MANAGER)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Managers and Developers already cover every country");
+        }
         target.setCountries(AuthController.countriesFrom(body.get("countries")));
         return UserDto.from(userService.saveUser(target));
     }

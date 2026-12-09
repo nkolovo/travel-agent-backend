@@ -133,12 +133,12 @@ public class AccessGuard {
     }
 
     /**
-     * Whether this user only works in specific countries: a Planner who has countries set.
-     * Managers, Developers and planners with none set get every country to choose from.
+     * Whether this user only works in the countries assigned to them: every Planner. Managers
+     * and Developers work in all countries. A planner with no countries assigned sees none
+     * until a manager assigns some on the Team page.
      */
     public static boolean limitedToCountries(User user) {
-        return !Roles.atLeast(roleOf(user), Roles.MANAGER)
-                && user != null && user.getCountries() != null && !user.getCountries().isEmpty();
+        return !Roles.atLeast(roleOf(user), Roles.MANAGER);
     }
 
     /** Whether this country is one the user may pick (for items, locations and suppliers). */
@@ -147,11 +147,13 @@ public class AccessGuard {
     }
 
     /**
-     * Items and suppliers are shared by country: a planner sees their own, every one tagged
-     * with a country they cover, and untagged ones (shared with everybody).
+     * Items and suppliers are shared by country: a planner sees every one tagged with a
+     * country they cover (their own included) and untagged ones, which name no country.
+     * Even their own items in other countries stay hidden, so a planner only ever sees
+     * their permitted countries.
      */
     public static boolean canSeeShared(User user, String country, String createdBy) {
-        return isCreator(user, createdBy) || country == null || country.isBlank() || coversCountry(user, country);
+        return country == null || country.isBlank() || coversCountry(user, country);
     }
 
     /** Only whoever added an item or supplier, or a Manager or Developer, may change or remove it. */
