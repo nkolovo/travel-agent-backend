@@ -1,5 +1,7 @@
 package com.travelagent.app.controllers;
 
+import com.travelagent.app.security.AccessGuard;
+
 import com.travelagent.app.dto.DateItemDto;
 import com.travelagent.app.services.DateItemService;
 
@@ -14,12 +16,16 @@ import java.util.List;
 public class DateItemController {
     private final DateItemService dateItemService;
 
-    public DateItemController(DateItemService dateItemService) {
+    private final AccessGuard accessGuard;
+
+    public DateItemController(DateItemService dateItemService, AccessGuard accessGuard) {
+        this.accessGuard = accessGuard;
         this.dateItemService = dateItemService;
     }
 
     @GetMapping("/date/{dateId}")
     public List<DateItemDto> getDateItemsByDate(@PathVariable Long dateId) {
+        accessGuard.requireDate(dateId);
         return dateItemService.getDateItemsByDate(dateId);
     }
 

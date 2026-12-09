@@ -48,6 +48,11 @@ public class SupplierService {
         }
     }
 
+    /** Whether a supplier with this company name exists, including one that was removed. */
+    public boolean companyExists(String company) {
+        return company != null && supplierRepository.findByCompany(company).isPresent();
+    }
+
     public Long saveSupplier(SupplierDto supplier) {
         Supplier supplierToSave = mapToSupplier(supplier);
         // If supplier company already exists, update it

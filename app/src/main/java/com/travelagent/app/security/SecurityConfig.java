@@ -44,14 +44,17 @@ public class SecurityConfig implements WebMvcConfigurer {
                         .shouldFilterAllDispatcherTypes(false) // Don't re-authorize on async/error dispatches
                         .requestMatchers(HttpMethod.OPTIONS, "/api/**").permitAll()
                         .requestMatchers("/api/auth/login", "/api/auth/logout").permitAll()
-                        // Everything else under /api/auth creates, changes or deletes accounts
-                        .requestMatchers("/api/auth/**").hasAuthority("ADMIN")
+                        // Everything else under /api/auth creates, changes or deletes accounts.
+                        // AuthController narrows this further (which accounts and roles).
+                        .requestMatchers("/api/auth/**").hasAnyAuthority(Roles.MANAGER, Roles.DEVELOPER)
                         .requestMatchers("/error").permitAll() // Allow error page (for async responses)
                         .requestMatchers("/api/itineraries/share/**").permitAll() // Public shareable links
-                        .requestMatchers("/api/users/**").hasAuthority("ADMIN")
+                        .requestMatchers("/api/users/me").authenticated()
+                        .requestMatchers("/api/users/**").hasAnyAuthority(Roles.MANAGER, Roles.DEVELOPER)
                         .requestMatchers("/api/clients/**", "/api/itineraries/**", "/api/dates/**", "/api/items/**",
                                 "/api/date-items/**", "/api/suppliers/**", "/api/image/**", "/api/pdf/**")
-                        .hasAnyAuthority("ADMIN", "AGENT")
+                        // Planners are limited to their own itineraries by AccessGuard in the controllers
+                        .hasAnyAuthority(Roles.PLANNER, Roles.MANAGER, Roles.DEVELOPER)
                         .anyRequest().authenticated())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .addFilterBefore(new JwtAuthenticationFilter(jwtUtil, userRepository),

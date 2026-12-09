@@ -1,0 +1,155 @@
+package com.travelagent.app.security;
+
+import com.travelagent.app.models.Date;
+import com.travelagent.app.models.DateItem;
+import com.travelagent.app.models.Itinerary;
+import com.travelagent.app.models.User;
+import com.travelagent.app.repositories.DateItemRepository;
+import com.travelagent.app.repositories.DateRepository;
+import com.travelagent.app.repositories.ItineraryRepository;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Component;
+import org.springframework.web.server.ResponseStatusException;
+
+/**
+ * Server-side permission checks shared by the controllers. Planners may only reach their own
+ * itineraries (and the days, items and travelers in them); Managers and Developers reach all.
+ * Account changes follow one rule: nobody can act on an account, or hand out a role, at or
+ * above their own rank, except Developers, who can do both.
+ */
+@Component
+public class AccessGuard {
+
+    private final ItineraryRepository itineraryRepository;
+    private final DateRepository dateRepository;
+    private final DateItemRepository dateItemRepository;
+
+    public AccessGuard(ItineraryRepository itineraryRepository, DateRepository dateRepository,
+            DateItemRepository dateItemRepository) {
+        this.itineraryRepository = itineraryRepository;
+        this.dateRepository = dateRepository;
+        this.dateItemRepository = dateItemRepository;
+    }
+
+    /** The signed-in user; 401 when there is none. */
+    public User currentUser() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth != null && auth.getPrincipal() instanceof User user) {
+            return user;
+        }
+        throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Not signed in");
+    }
+
+    public static String roleOf(User user) {
+        return user == null || user.getRole() == null ? null : Roles.normalize(user.getRole().getName());
+    }
+
+    /** True for Managers and Developers. */
+    public boolean isManager() {
+        return Roles.atLeast(roleOf(currentUser()), Roles.MANAGER);
+    }
+
+    public void requireManager() {
+        if (!isManager()) {
+            throw forbidden("Only managers can do this");
+        }
+    }
+
+    public void requireDeveloper() {
+        if (!Roles.DEVELOPER.equals(roleOf(currentUser()))) {
+            throw forbidden("Only developers can do this");
+        }
+    }
+
+    /** Whether this user planned the itinerary (it is assigned to them). */
+    public static boolean owns(User user, Itinerary itinerary) {
+        if (user == null || itinerary == null) {
+            return false;
+        }
+        User owner = itinerary.getUser();
+        if (owner != null && owner.getId() != null && owner.getId().equals(user.getId())) {
+            return true;
+        }
+        if (owner != null && owner.getUsername() != null && owner.getUsername().equalsIgnoreCase(user.getUsername())) {
+            return true;
+        }
+        return itinerary.getAgent() != null && itinerary.getAgent().equalsIgnoreCase(user.getUsername());
+    }
+
+    public static boolean canSee(User user, Itinerary itinerary) {
+        return Roles.atLeast(roleOf(user), Roles.MANAGER) || owns(user, itinerary);
+    }
+
+    /** Whether the user may see an itinerary that is assigned to this username. */
+    public static boolean canSeeAgent(User user, String agentUsername) {
+        return Roles.atLeast(roleOf(user), Roles.MANAGER)
+                || (agentUsername != null && agentUsername.equalsIgnoreCase(user.getUsername()));
+    }
+
+    /** Loads the itinerary, or 404 when missing and 403 when it belongs to another planner. */
+    public Itinerary requireItinerary(Long itineraryId) {
+        Itinerary itinerary = itineraryRepository.findById(itineraryId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Itinerary not found"));
+        if (!canSee(currentUser(), itinerary)) {
+            throw forbidden("This itinerary belongs to another planner");
+        }
+        return itinerary;
+    }
+
+    /** Checks access to the itinerary a day belongs to. */
+    public Date requireDate(Long dateId) {
+        Date date = dateRepository.findById(dateId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Day not found"));
+        requireItinerary(date.getItinerary().getId());
+        return date;
+    }
+
+    /** Checks access to the itinerary an item on a day belongs to. */
+    public DateItem requireDateItem(Long dateItemId) {
+        DateItem dateItem = dateItemRepository.findById(dateItemId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Item not found"));
+        requireItinerary(dateItem.getDate().getItinerary().getId());
+        return dateItem;
+    }
+
+    /** Whether the actor may give an account this role. */
+    public static boolean canAssignRole(User actor, String role) {
+        String actorRole = roleOf(actor);
+        if (!Roles.isValid(role)) {
+            return false;
+        }
+        return Roles.DEVELOPER.equals(actorRole) || Roles.rank(role) < Roles.rank(actorRole);
+    }
+
+    /** Whether the actor may change this account (password, role, active). */
+    public static boolean canManageAccount(User actor, User target) {
+        String actorRole = roleOf(actor);
+        if (Roles.DEVELOPER.equals(actorRole)) {
+            return true;
+        }
+        return Roles.atLeast(actorRole, Roles.MANAGER) && Roles.rank(roleOf(target)) < Roles.rank(actorRole);
+    }
+
+    public void requireCanManageAccount(User target) {
+        if (!canManageAccount(currentUser(), target)) {
+            throw forbidden("You can't change an account at or above your own role");
+        }
+    }
+
+    public void requireCanAssignRole(String role) {
+        if (!Roles.isValid(role)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Role must be one of " + String.join(", ", Roles.ALL));
+        }
+        if (!canAssignRole(currentUser(), role)) {
+            throw forbidden("You can't give a role at or above your own");
+        }
+    }
+
+    public static ResponseStatusException forbidden(String reason) {
+        return new ResponseStatusException(HttpStatus.FORBIDDEN, reason);
+    }
+}
