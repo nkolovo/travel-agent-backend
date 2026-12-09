@@ -133,6 +133,20 @@ public class AccessGuard {
     }
 
     /**
+     * Whether this user only works in specific countries: a Planner who has countries set.
+     * Managers, Developers and planners with none set get every country to choose from.
+     */
+    public static boolean limitedToCountries(User user) {
+        return !Roles.atLeast(roleOf(user), Roles.MANAGER)
+                && user != null && user.getCountries() != null && !user.getCountries().isEmpty();
+    }
+
+    /** Whether this country is one the user may pick (for items, locations and suppliers). */
+    public static boolean canUseCountry(User user, String country) {
+        return !limitedToCountries(user) || coversCountry(user, country);
+    }
+
+    /**
      * Items and suppliers are shared by country: a planner sees their own, every one tagged
      * with a country they cover, and untagged ones (shared with everybody).
      */

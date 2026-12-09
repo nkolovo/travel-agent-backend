@@ -56,7 +56,12 @@ public class SupplierController {
         if (supplier.getCompany() == null || supplier.getCompany().isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "company is required");
         }
-        return supplierService.saveSupplier(supplier, accessGuard.currentUser());
+        User user = accessGuard.currentUser();
+        if (supplier.getCountry() != null && !supplier.getCountry().isBlank()
+                && !AccessGuard.canUseCountry(user, supplier.getCountry())) {
+            throw AccessGuard.forbidden("Suppliers can only be in your countries");
+        }
+        return supplierService.saveSupplier(supplier, user);
     }
 
     private void requireEditable(Long id) {

@@ -51,7 +51,12 @@ public class ItemController {
     /** Adds an item, or changes one (only its creator or a Manager/Developer may). */
     @PostMapping("/save")
     public Long saveItem(@RequestBody ItemDto item) {
-        return itemService.saveItem(item, accessGuard.currentUser());
+        User user = accessGuard.currentUser();
+        if (!AccessGuard.canUseCountry(user, item.getCountry())) {
+            throw AccessGuard.forbidden("Items can only be in your countries: "
+                    + String.join(", ", user.getCountries()));
+        }
+        return itemService.saveItem(item, user);
     }
 
     @PostMapping("/remove/{id}")
@@ -200,21 +205,45 @@ public class ItemController {
 
     @GetMapping("/countries")
     public List<String> getCountries() {
-        return itemService.getCountries();
+        // Planners with countries set only pick from those
+        User user = accessGuard.currentUser();
+        return itemService.getCountries().stream()
+                .filter(country -> AccessGuard.canUseCountry(user, country))
+                .toList();
     }
 
     @GetMapping("/locations")
     public List<String> getLocations() {
-        return itemService.getLocations();
+        return locationsByCountry().stream().map(LocationDto::name).sorted().distinct().toList();
     }
 
+    public record LocationDto(String name, String country) {
+    }
+
+    /** Locations with their country, limited to the planner's countries when they have any. */
+    @GetMapping("/locations/by-country")
+    public List<LocationDto> locationsByCountry() {
+        User user = accessGuard.currentUser();
+        return itemService.getLocationEntities().stream()
+                .filter(location -> location.getCountry() != null)
+                .map(location -> new LocationDto(location.getName(), location.getCountry().getName()))
+                .filter(location -> AccessGuard.canUseCountry(user, location.country()))
+                .sorted(java.util.Comparator.comparing(LocationDto::name))
+                .toList();
+    }
+
+    /** New countries are added by Managers and Developers, who also assign them to planners. */
     @PostMapping("/add/country/{name}")
     public void addCountry(@PathVariable String name) {
+        accessGuard.requireManager();
         itemService.addCountry(name);
     }
 
     @PostMapping("/add/location/{country}/{location}")
     public void addLocation(@PathVariable String country, @PathVariable String location) {
+        if (!AccessGuard.canUseCountry(accessGuard.currentUser(), country)) {
+            throw AccessGuard.forbidden("You can only add locations in your countries");
+        }
         itemService.addLocation(country, location);
     }
 

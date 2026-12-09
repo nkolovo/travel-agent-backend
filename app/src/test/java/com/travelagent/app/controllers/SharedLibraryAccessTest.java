@@ -115,6 +115,39 @@ class SharedLibraryAccessTest {
     }
 
     @Test
+    void plannersOnlyPickTheirOwnCountriesAndLocations() throws Exception {
+        when(itemService.getCountries()).thenReturn(List.of("Croatia", "Greece", "Italy"));
+        com.travelagent.app.models.Country croatia = new com.travelagent.app.models.Country();
+        croatia.setName("Croatia");
+        com.travelagent.app.models.Country greece = new com.travelagent.app.models.Country();
+        greece.setName("Greece");
+        com.travelagent.app.models.Location split = new com.travelagent.app.models.Location();
+        split.setName("Split");
+        split.setCountry(croatia);
+        com.travelagent.app.models.Location athens = new com.travelagent.app.models.Location();
+        athens.setName("Athens");
+        athens.setCountry(greece);
+        when(itemService.getLocationEntities()).thenReturn(List.of(split, athens));
+
+        mvc.perform(as(get("/api/items/countries"), "anna"))
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0]").value("Croatia"))
+                .andExpect(jsonPath("$[1]").value("Italy"));
+        mvc.perform(as(get("/api/items/countries"), "chris")).andExpect(jsonPath("$.length()").value(3));
+        mvc.perform(as(get("/api/items/locations/by-country"), "anna"))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].name").value("Split"))
+                .andExpect(jsonPath("$[0].country").value("Croatia"));
+
+        mvc.perform(as(post("/api/items/add/country/Spain"), "anna")).andExpect(status().isForbidden());
+        mvc.perform(as(post("/api/items/add/location/Greece/Athens"), "anna")).andExpect(status().isForbidden());
+        mvc.perform(as(post("/api/items/add/location/Croatia/Hvar"), "anna")).andExpect(status().isOk());
+        mvc.perform(as(post("/api/items/save"), "anna").contentType("application/json")
+                .content("{\"country\":\"Greece\",\"name\":\"x\"}")).andExpect(status().isForbidden());
+        verify(itemService, never()).saveItem(any(), any());
+    }
+
+    @Test
     void plannersSeeSuppliersInTheirCountriesButOnlyRemoveTheirOwn() throws Exception {
         mvc.perform(as(get("/api/suppliers/all-companies"), "anna"))
                 .andExpect(jsonPath("$.length()").value(1))
