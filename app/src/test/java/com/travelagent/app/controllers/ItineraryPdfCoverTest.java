@@ -99,7 +99,7 @@ class ItineraryPdfCoverTest {
         ItineraryController.addPlannerVariables(context, planner);
 
         String html = templateEngine().process("itinerary-pdf", context);
-        assertTrue(html.contains("Personally <em>Travel</em>"));
+        assertTrue(html.contains("Travel <em>Personally</em>"));
         assertFalse(html.contains("logo-tag"));
         assertTrue(html.contains("September 15 – 24, 2027"));
         assertTrue(html.contains("10 days"));

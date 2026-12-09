@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <title th:text="${tripName} + ' - At a glance'">At a glance</title>
     <style>
-      /* Personally Travel brand palette (matches personally.travel) */
+      /* Travel Personally brand palette (matches travelpersonally.com) */
       @page {
         margin: 16mm 15mm 20mm 15mm;
         @bottom-center {
@@ -317,7 +317,7 @@
       <table>
         <tr>
           <td>
-            <span class="serif">Personally <i>Travel</i></span>
+            <span class="serif">Travel <i>Personally</i></span>
             <span th:if="${plannerName != null}" th:text="${'  ·  ' + plannerName}"></span>
             <span th:if="${plannerPhone != null}" th:text="${'  ·  ' + plannerPhone}"></span>
             <span th:if="${plannerEmail != null}" th:text="${'  ·  ' + plannerEmail}"></span>
@@ -330,7 +330,7 @@
     <!-- ===== Cover + overview ===== -->
     <table>
       <tr>
-        <td class="wordmark">Personally <em>Travel</em></td>
+        <td class="wordmark">Travel <em>Personally</em></td>
         <td class="reservation" th:if="${itinerary.reservationNumber != null}">
           Reservation <b th:text="${itinerary.reservationNumber}">PG000000</b>
         </td>

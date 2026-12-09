@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <title th:text="${tripName} + ' - Itinerary'">Itinerary</title>
     <style>
-      /* Personally Travel brand palette (matches personally.travel) */
+      /* Travel Personally brand palette (matches travelpersonally.com) */
       :root {
         --text: #1d2430; /* ink */
         --muted: #7a7166;
@@ -487,8 +487,8 @@
     <!-- Page Footer -->
     <div class="page-footer">
       <div class="footer-left">
-        <a href="https://www.personally.travel" target="_blank" class="footer-wordmark wordmark"
-          >Personally <em>Travel</em></a
+        <a href="https://www.travelpersonally.com" target="_blank" class="footer-wordmark wordmark"
+          >Travel <em>Personally</em></a
         >
       </div>
       <div
@@ -511,7 +511,7 @@
 
     <!-- Cover -->
     <div class="cover">
-      <div class="wordmark">Personally <em>Travel</em></div>
+      <div class="wordmark">Travel <em>Personally</em></div>
 
       <div class="arch-wrap">
         <div
@@ -520,7 +520,7 @@
           th:style="${itinerary.coverImageUrl != null} ? |background-image: url('${itinerary.coverImageUrl}')| : ''"
         >
           <div class="wordmark" th:if="${itinerary.coverImageUrl == null}">
-            Personally <em>Travel</em>
+            Travel <em>Personally</em>
           </div>
         </div>
         <div class="note" th:if="${plannerName != null}">
@@ -534,7 +534,7 @@
         </div>
       </div>
 
-      <div class="kicker">A Personally Travel itinerary</div>
+      <div class="kicker">A Travel Personally itinerary</div>
       <h1 th:text="${tripName}">Itinerary Name</h1>
       <div class="dates" th:if="${tripDates != null}" th:text="${tripDates}">
         September 15 – 24, 2027
@@ -625,7 +625,7 @@
             ><br th:if="${plannerEmail != null}" />
             <span th:if="${plannerPhone != null}" th:text="${plannerPhone}">+1 (555) 123-4567</span
             ><br th:if="${plannerPhone != null}" />
-            <a class="site" href="https://www.personally.travel" target="_blank">personally.travel</a>
+            <a class="site" href="https://www.travelpersonally.com" target="_blank">travelpersonally.com</a>
           </td>
         </tr>
       </table>
