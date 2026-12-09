@@ -7,6 +7,7 @@ import com.travelagent.app.services.UserService;
 import com.travelagent.app.security.AccessGuard;
 import com.travelagent.app.security.JwtUtil;
 import com.travelagent.app.security.Roles;
+import com.travelagent.app.security.TemporaryPasswords;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -41,16 +42,16 @@ public class AuthController {
     }
 
     /**
-     * Creates an account. Takes username and password, plus optional fullName, email,
-     * phoneNumber and role (default PLANNER). Nobody can create a role at or above their own,
-     * except Developers.
+     * Creates an account. Takes username, plus optional fullName, email, phoneNumber, countries
+     * and role (default PLANNER). Nobody can create a role at or above their own, except
+     * Developers. The system generates a temporary password, returned once as
+     * temporaryPassword for the manager to share; the new user must replace it at first sign-in.
      */
     @PostMapping("/register")
-    public String register(@RequestBody Map<String, Object> request) {
+    public Map<String, String> register(@RequestBody Map<String, Object> request) {
         String username = text(request, "username");
-        String password = text(request, "password");
         requireNonBlank(username, "username");
-        requireNonBlank(password, "password");
+        String password = TemporaryPasswords.generate();
         String roleName = Roles.normalize(request.get("role") == null ? Roles.PLANNER : text(request, "role"));
         accessGuard.requireCanAssignRole(roleName);
         if (userService.findByUsername(username.trim()).isPresent()) {
@@ -65,25 +66,63 @@ public class AuthController {
         user.setPhoneNumber(blankToNull(text(request, "phoneNumber")));
         user.setCountries(countriesFrom(request.get("countries")));
         user.setActive(true);
+        user.setMustChangePassword(true);
         Role role = roleService.findByName(roleName);
         user.setRole(role);
         userService.saveUser(user);
 
-        return "User registered successfully!";
+        return Map.of("username", user.getUsername(), "temporaryPassword", password);
     }
 
-    /** Resets an account's password. */
+    /**
+     * Resets an account's password to a new temporary one, returned once as temporaryPassword.
+     * The user must choose their own at their next sign-in.
+     */
     @PostMapping("/update")
-    public String update(@RequestBody Map<String, String> request) {
+    public Map<String, String> update(@RequestBody Map<String, String> request) {
         String username = request.get("username");
-        String password = request.get("password");
-        requireNonBlank(password, "password");
+        requireNonBlank(username, "username");
         User user = userService.getUserByUsername(username);
         accessGuard.requireCanManageAccount(user);
+        String password = TemporaryPasswords.generate();
         // Store the hash; login compares against BCrypt, so a plain-text password would lock the user out
         user.setPassword(passwordEncoder.encode(password));
+        user.setMustChangePassword(true);
         userService.saveUser(user);
-        return "User password updated successfully!";
+        return Map.of("username", user.getUsername(), "temporaryPassword", password);
+    }
+
+    /** Shortest password a user may choose. */
+    static final int MIN_PASSWORD_LENGTH = 8;
+
+    /**
+     * Lets a user choose their own password, proving who they are with the current one (the
+     * temporary password at first sign-in). Open without a session, since a user who must
+     * change their password isn't given one until they do.
+     */
+    @PostMapping("/change-password")
+    public Map<String, String> changePassword(@RequestBody Map<String, String> request) {
+        String username = request.get("username");
+        String currentPassword = request.get("currentPassword");
+        String newPassword = request.get("newPassword");
+        User user = username == null ? null : userService.findByUsername(username).orElse(null);
+        if (user == null || currentPassword == null || !passwordEncoder.matches(currentPassword, user.getPassword())) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid username or password");
+        }
+        if (!user.isEnabled()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "This account has been deactivated");
+        }
+        if (newPassword == null || newPassword.length() < MIN_PASSWORD_LENGTH) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Choose a password of at least " + MIN_PASSWORD_LENGTH + " characters");
+        }
+        if (newPassword.equals(currentPassword)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose a different password from the temporary one");
+        }
+        user.setPassword(passwordEncoder.encode(newPassword));
+        user.setMustChangePassword(false);
+        userService.saveUser(user);
+        return Map.of("message", "Password changed");
     }
 
     private static void requireNonBlank(String value, String field) {
@@ -147,6 +186,11 @@ public class AuthController {
         }
         if (!dbUser.isEnabled()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "This account has been deactivated");
+        }
+
+        if (Boolean.TRUE.equals(dbUser.getMustChangePassword())) {
+            // No session yet: the login screen asks for a new password and signs in again
+            return Map.of("mustChangePassword", "true", "username", dbUser.getUsername());
         }
 
         String roleName = AccessGuard.roleOf(dbUser);

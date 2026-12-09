@@ -6,6 +6,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.travelagent.app.models.Role;
@@ -60,7 +61,7 @@ class AuthControllerSecurityTest {
     @MockitoBean
     private DateItemRepository dateItemRepository;
 
-    private static final String UPDATE = "{\"username\":\"victim\",\"password\":\"new-password\"}";
+    private static final String UPDATE = "{\"username\":\"victim\"}";
     private final User victim = user("victim", "PLANNER");
     private final User otherManager = user("othermanager", "MANAGER");
 
@@ -100,14 +101,16 @@ class AuthControllerSecurityTest {
 
     @Test
     void managerCanAddPlannersButNotManagersOrDevelopers() throws Exception {
-        mvc.perform(as(json(post("/api/auth/register"), "{\"username\":\"new\",\"password\":\"pw\"}"), "manager"))
-                .andExpect(status().isOk());
+        mvc.perform(as(json(post("/api/auth/register"), "{\"username\":\"new\"}"), "manager"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.temporaryPassword").isString());
         verify(userService).saveUser(argThat(u -> "new".equals(u.getUsername())
-                && "PLANNER".equals(u.getRole().getName())));
+                && "PLANNER".equals(u.getRole().getName())
+                && Boolean.TRUE.equals(u.getMustChangePassword())));
 
         for (String role : List.of("MANAGER", "DEVELOPER", "ADMIN")) {
             mvc.perform(as(json(post("/api/auth/register"),
-                    "{\"username\":\"boss\",\"password\":\"pw\",\"role\":\"" + role + "\"}"), "manager"))
+                    "{\"username\":\"boss\",\"role\":\"" + role + "\"}"), "manager"))
                     .andExpect(status().isForbidden());
         }
         verify(userService, never()).saveUser(argThat(u -> "boss".equals(u.getUsername())));
@@ -123,13 +126,42 @@ class AuthControllerSecurityTest {
     }
 
     @Test
-    void managerCanResetAPlannersPasswordButNotAnotherManagers() throws Exception {
-        mvc.perform(as(json(post("/api/auth/update"), UPDATE), "manager")).andExpect(status().isOk());
-        verify(userService).saveUser(argThat(u -> !"new-password".equals(u.getPassword())
-                && BCrypt.checkpw("new-password", u.getPassword())));
+    void managerResetsAPlannerToATemporaryPasswordButNotAnotherManager() throws Exception {
+        String body = mvc.perform(as(json(post("/api/auth/update"), UPDATE), "manager"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String temporary = new com.fasterxml.jackson.databind.ObjectMapper().readTree(body)
+                .get("temporaryPassword").asText();
+        // Stored as a hash, and the user must replace it at next sign-in
+        verify(userService).saveUser(argThat(u -> !temporary.equals(u.getPassword())
+                && BCrypt.checkpw(temporary, u.getPassword())
+                && Boolean.TRUE.equals(u.getMustChangePassword())));
 
-        mvc.perform(as(json(post("/api/auth/update"), "{\"username\":\"othermanager\",\"password\":\"pw\"}"),
-                "manager")).andExpect(status().isForbidden());
+        mvc.perform(as(json(post("/api/auth/update"), "{\"username\":\"othermanager\"}"), "manager"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void temporaryPasswordGivesNoSessionUntilTheUserChoosesTheirOwn() throws Exception {
+        victim.setMustChangePassword(true);
+        when(userService.findByUsername("victim")).thenReturn(Optional.of(victim));
+
+        mvc.perform(json(post("/api/auth/login"), "{\"username\":\"victim\",\"password\":\"old-password\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mustChangePassword").value("true"))
+                .andExpect(jsonPath("$.token").doesNotExist());
+
+        mvc.perform(json(post("/api/auth/change-password"),
+                "{\"username\":\"victim\",\"currentPassword\":\"wrong\",\"newPassword\":\"brand-new-pw\"}"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(json(post("/api/auth/change-password"),
+                "{\"username\":\"victim\",\"currentPassword\":\"old-password\",\"newPassword\":\"short\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(json(post("/api/auth/change-password"),
+                "{\"username\":\"victim\",\"currentPassword\":\"old-password\",\"newPassword\":\"brand-new-pw\"}"))
+                .andExpect(status().isOk());
+        verify(userService).saveUser(argThat(u -> BCrypt.checkpw("brand-new-pw", u.getPassword())
+                && Boolean.FALSE.equals(u.getMustChangePassword())));
     }
 
     @Test
@@ -146,14 +178,6 @@ class AuthControllerSecurityTest {
         victim.setItineraries(List.of(new com.travelagent.app.models.Itinerary()));
         mvc.perform(as(json(post("/api/auth/delete"), "victim"), "dev")).andExpect(status().isConflict());
         verify(userService, never()).deleteUser(any());
-    }
-
-    @Test
-    void blankPasswordIsRejected() throws Exception {
-        mvc.perform(as(json(post("/api/auth/update"), "{\"username\":\"victim\",\"password\":\" \"}"), "dev"))
-                .andExpect(status().isBadRequest());
-
-        verify(userService, never()).saveUser(any());
     }
 
     @Test

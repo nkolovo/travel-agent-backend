@@ -43,7 +43,8 @@ public class SecurityConfig implements WebMvcConfigurer {
                 .authorizeHttpRequests(auth -> auth
                         .shouldFilterAllDispatcherTypes(false) // Don't re-authorize on async/error dispatches
                         .requestMatchers(HttpMethod.OPTIONS, "/api/**").permitAll()
-                        .requestMatchers("/api/auth/login", "/api/auth/logout").permitAll()
+                        // change-password checks the current (temporary) password itself
+                        .requestMatchers("/api/auth/login", "/api/auth/logout", "/api/auth/change-password").permitAll()
                         // Everything else under /api/auth creates, changes or deletes accounts.
                         // AuthController narrows this further (which accounts and roles).
                         .requestMatchers("/api/auth/**").hasAnyAuthority(Roles.MANAGER, Roles.DEVELOPER)

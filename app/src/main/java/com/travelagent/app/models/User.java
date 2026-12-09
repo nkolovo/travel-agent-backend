@@ -33,6 +33,9 @@ public class User implements UserDetails {
     private String phoneNumber;
     // Deactivated accounts can't sign in and their open sessions stop working; null counts as active
     private Boolean active;
+    // Set when a manager creates the account or resets its password: the user must choose
+    // their own password at sign-in before they get a session. Null counts as false.
+    private Boolean mustChangePassword;
     // Countries this planner covers: they see the items, suppliers and templates tagged with them
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "user_countries", joinColumns = @JoinColumn(name = "user_id"))
