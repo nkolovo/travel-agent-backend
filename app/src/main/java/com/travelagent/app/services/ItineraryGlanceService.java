@@ -133,9 +133,13 @@ public class ItineraryGlanceService {
 
     /**
      * The photo shown at the top of a day card, like the per-day photo in the website's sample
-     * itinerary: the first image of the day's items in their running order, or null when none has one.
+     * itinerary. Photos of the place come first: destination pieces ("Schwyz Mountains", "Welcome to
+     * Zurich"), then experiences, free time and stays. Transfer, flight and ferry photos (usually a car,
+     * plane or boat) are only used when nothing else that day has one. Within a group, running order.
      */
     static String dayImageName(List<DateItemDto> dayItems) {
+        String best = null;
+        int bestRank = Integer.MAX_VALUE;
         for (DateItemDto di : dayItems) {
             if (di.getImageNames() == null) {
                 continue;
@@ -145,11 +149,26 @@ public class ItineraryGlanceService {
                     .sorted()
                     .findFirst()
                     .orElse(null);
-            if (first != null) {
-                return first;
+            if (first == null) {
+                continue;
+            }
+            int rank = photoRank(kindOf(di.getName(), di.getCategory(), plainText(di.getDescription())));
+            if (rank < bestRank) {
+                best = first;
+                bestRank = rank;
             }
         }
-        return null;
+        return best;
+    }
+
+    private static int photoRank(Kind kind) {
+        return switch (kind) {
+            case INFO -> 0;
+            case EXPERIENCE -> 1;
+            case FREE -> 2;
+            case STAY -> 3;
+            default -> 4;
+        };
     }
 
     /**
