@@ -155,17 +155,20 @@ class ItineraryGlanceServiceTest {
     }
 
     @Test
-    void dayPhotoIsTheFirstImageInRunningOrder() {
+    void dayPhotoPrefersThePlaceOverTheTransferCar() {
         DateDto day = date(1L, "2027-06-16", "Schwyz and Mountains");
         List<DateItemDto> items = new ArrayList<>();
-        add(items, day, 1, "Private Transfer Zurich Hotel to Train Station", "Driver: TBA");
-        add(items, day, 2, "Schwyz cabin lodging", HOTEL).setImageNames(Set.of(" "));
-        add(items, day, 3, "Schwyz Mountains", "Info").setImageNames(Set.of("b.jpg", "a.jpg"));
-        add(items, day, 4, "Lake Lucerne cruise", TOUR).setImageNames(Set.of("lake.jpg"));
+        add(items, day, 1, "Private Transfer Zurich Hotel to Train Station", "Driver: TBA").setImageNames(Set.of("car.jpg"));
+        add(items, day, 2, "Schwyz cabin lodging", HOTEL).setImageNames(Set.of("cabin.jpg"));
+        add(items, day, 3, "Lake Lucerne cruise", TOUR).setImageNames(Set.of("lake.jpg"));
+        add(items, day, 4, "Schwyz Mountains - Info", "The mountains above Schwyz").setImageNames(Set.of("b.jpg", "a.jpg"));
 
-        Day built = service.buildDays(List.of(day), items).get(0);
-        assertEquals("a.jpg", built.imageName());
-        assertNull(service.buildDays(List.of(day), items.subList(0, 2)).get(0).imageName());
+        assertEquals("a.jpg", service.buildDays(List.of(day), items).get(0).imageName());
+        assertEquals("lake.jpg", service.buildDays(List.of(day), items.subList(0, 3)).get(0).imageName());
+        assertEquals("cabin.jpg", service.buildDays(List.of(day), items.subList(0, 2)).get(0).imageName());
+        assertEquals("car.jpg", service.buildDays(List.of(day), items.subList(0, 1)).get(0).imageName());
+        items.get(0).setImageNames(Set.of(" "));
+        assertNull(service.buildDays(List.of(day), items.subList(0, 1)).get(0).imageName());
     }
 
     @Test
