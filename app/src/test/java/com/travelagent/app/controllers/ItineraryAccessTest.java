@@ -23,6 +23,7 @@ import com.travelagent.app.repositories.UserRepository;
 import com.travelagent.app.security.AccessGuard;
 import com.travelagent.app.security.JwtUtil;
 import com.travelagent.app.security.SecurityConfig;
+import com.travelagent.app.security.TokenRevocation;
 import com.travelagent.app.services.DateItemService;
 import com.travelagent.app.services.GcsImageService;
 import com.travelagent.app.services.GcsPdfService;
@@ -51,6 +52,8 @@ class ItineraryAccessTest {
     @Autowired
     private MockMvc mvc;
 
+    @MockitoBean
+    private TokenRevocation tokenRevocation;
     @MockitoBean
     private JwtUtil jwtUtil;
     @MockitoBean
