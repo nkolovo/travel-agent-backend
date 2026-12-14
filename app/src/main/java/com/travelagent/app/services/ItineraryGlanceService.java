@@ -53,7 +53,7 @@ public class ItineraryGlanceService {
     }
 
     public record Day(int number, LocalDate date, String title, String location, List<Entry> entries,
-            List<String> reading, String plannerNote) {
+            List<String> reading, String plannerNote, String imageName) {
 
         /** Condensed plan for the overview table, e.g. "08:00 Acropolis and Flavors of Athens". */
         public List<String> highlights() {
@@ -126,9 +126,30 @@ public class ItineraryGlanceService {
                 }
             });
             days.add(new Day(i + 1, LocalDate.parse(date.getDate()), date.getName(), dayLocation(date, dayItems),
-                    entries, reading, blankToNull(date.getPlannerNote())));
+                    entries, reading, blankToNull(date.getPlannerNote()), dayImageName(dayItems)));
         }
         return days;
+    }
+
+    /**
+     * The photo shown at the top of a day card, like the per-day photo in the website's sample
+     * itinerary: the first image of the day's items in their running order, or null when none has one.
+     */
+    static String dayImageName(List<DateItemDto> dayItems) {
+        for (DateItemDto di : dayItems) {
+            if (di.getImageNames() == null) {
+                continue;
+            }
+            String first = di.getImageNames().stream()
+                    .filter(n -> n != null && !n.isBlank())
+                    .sorted()
+                    .findFirst()
+                    .orElse(null);
+            if (first != null) {
+                return first;
+            }
+        }
+        return null;
     }
 
     /**

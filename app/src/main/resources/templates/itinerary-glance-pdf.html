@@ -4,9 +4,12 @@
     <meta charset="UTF-8" />
     <title th:text="${tripName} + ' - At a glance'">At a glance</title>
     <style>
-      /* Travel Personally brand palette (matches travelpersonally.com) */
+      /* Styled after the sample itinerary on travelpersonally.com: a cream "document" card with a
+         cover photo on a sand page, day tabs, a dotted timeline and handwritten planner notes. */
       @page {
-        margin: 16mm 15mm 20mm 15mm;
+        size: A4;
+        margin: 14mm 14mm 18mm 14mm;
+        background-color: #f3e9d8;
         @bottom-center {
           content: element(footer);
         }
@@ -17,12 +20,12 @@
       body {
         margin: 0;
         font-family: "DM Sans", sans-serif;
-        font-size: 10pt;
+        font-size: 9.5pt;
         line-height: 1.45;
         color: #1d2430;
       }
       h1,
-      h2,
+      h3,
       .serif {
         font-family: "Fraunces", serif;
         font-weight: 400;
@@ -44,15 +47,22 @@
         border-top: 1px solid #e8d9bf;
         padding-top: 6px;
       }
+      .footer .serif i {
+        color: #c94a1f;
+      }
       .footer .page-number::after {
         content: counter(page) " / " counter(pages);
       }
 
-      /* ---------- Cover ---------- */
+      /* ---------- Masthead ---------- */
+      .masthead {
+        margin-bottom: 12px;
+      }
       .wordmark {
         font-family: "Fraunces", serif;
         font-size: 15pt;
         font-weight: 600;
+        vertical-align: middle;
       }
       .wordmark em {
         font-style: italic;
@@ -61,44 +71,72 @@
       }
       .reservation {
         text-align: right;
-        font-size: 8pt;
+        vertical-align: middle;
+        font-size: 7.5pt;
         color: #7a7166;
-        letter-spacing: 1px;
+        letter-spacing: 1.5px;
         text-transform: uppercase;
       }
       .reservation b {
         color: #1d2430;
         letter-spacing: 0.5px;
       }
+
+      /* ---------- Document cards (cover and days) ---------- */
+      .doc,
+      .day {
+        background: #fffdf8;
+        border-radius: 20px;
+      }
+      .cover-photo,
+      .day-photo {
+        width: 100%;
+        border-radius: 20px 20px 0 0;
+        background-color: #e8d9bf;
+        background-size: cover;
+        background-position: center;
+        background-repeat: no-repeat;
+      }
+      .cover-photo {
+        height: 220px;
+      }
+      .day-photo {
+        height: 165px;
+      }
+
+      /* ---------- First page ---------- */
+      .doc-top {
+        padding: 18px 22px 16px 22px;
+        border-bottom: 1px solid #ebe4d8;
+      }
       .eyebrow {
-        margin: 26px 0 6px 0;
-        font-size: 8pt;
-        font-weight: 700;
+        font-size: 7.5pt;
+        font-weight: 600;
         letter-spacing: 2.5px;
         text-transform: uppercase;
         color: #c94a1f;
+        margin-bottom: 5px;
       }
       h1 {
-        margin: 0 0 6px 0;
-        font-size: 28pt;
+        margin: 0 0 4px 0;
+        font-size: 25pt;
         line-height: 1.1;
       }
       .meta {
-        font-size: 10.5pt;
-        color: #464c57;
-        margin-bottom: 16px;
+        font-size: 9pt;
+        color: #7a7166;
       }
       .route {
-        margin-bottom: 18px;
+        margin-top: 11px;
       }
       .stop {
         display: inline-block;
         background: #f3e9d8;
         border-radius: 100px;
-        padding: 4px 11px;
-        font-size: 9pt;
+        padding: 3px 10px;
+        font-size: 8.5pt;
         font-weight: 600;
-        margin: 0 2px 5px 0;
+        margin: 0 1px 4px 0;
       }
       .stop span {
         font-weight: 400;
@@ -111,74 +149,92 @@
       }
 
       .planner {
-        background: #fbf7f0;
-        border: 1px solid #e8d9bf;
-        border-radius: 14px;
-        padding: 12px 14px;
-        margin-bottom: 22px;
+        margin-top: 12px;
       }
-      .initials {
-        width: 40px;
-        height: 40px;
-        border-radius: 20px;
+      .planner-pill {
+        display: inline-block;
+        background: #f3e9d8;
+        border-radius: 100px;
+        padding: 3px 12px 3px 3px;
+        font-size: 8.5pt;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .face {
+        display: inline-block;
+        width: 22px;
+        height: 22px;
+        border-radius: 11px;
         background: #c94a1f;
         color: #ffffff;
         text-align: center;
+        font-size: 7.5pt;
         font-weight: 700;
-        font-size: 11pt;
-        line-height: 40px;
+        line-height: 22px;
+        margin-right: 6px;
+        vertical-align: middle;
       }
-      .planner-name {
-        font-weight: 700;
-        font-size: 10.5pt;
-      }
-      .planner-sub {
-        font-size: 9pt;
+      .planner-contact {
+        font-size: 8.5pt;
         color: #464c57;
+        margin-left: 8px;
       }
 
+      .doc-body {
+        padding: 16px 22px 14px 22px;
+      }
       .section-label {
-        font-size: 8pt;
-        font-weight: 700;
+        font-size: 7.5pt;
+        font-weight: 600;
         letter-spacing: 2px;
         text-transform: uppercase;
         color: #7a7166;
-        margin: 0 0 8px 0;
+        margin: 0 0 6px 0;
       }
       .overview td {
-        border-bottom: 1px solid #efe4d2;
-        padding: 7px 8px 7px 0;
-        font-size: 9pt;
+        border-bottom: 1px solid #ebe4d8;
+        padding: 6px 8px 6px 0;
+        font-size: 8.5pt;
+      }
+      .overview tr.last td {
+        border-bottom: none;
       }
       .overview .ov-day {
-        width: 42px;
+        width: 52px;
       }
       .overview .ov-date {
-        width: 78px;
-        color: #464c57;
+        width: 70px;
+        color: #7a7166;
       }
       .overview .ov-where {
         width: 150px;
-        font-weight: 600;
+        font-family: "Fraunces", serif;
+        font-size: 10.5pt;
+        line-height: 1.25;
       }
       .overview .ov-plan {
         color: #464c57;
       }
-      .ov-badge {
+      .tab {
         display: inline-block;
         white-space: nowrap;
-        background: #1d2430;
-        color: #ffffff;
+        border: 1.2px solid #e8d9bf;
+        color: #464c57;
         border-radius: 100px;
-        padding: 1px 7px;
+        padding: 1px 8px;
         font-size: 7.5pt;
-        font-weight: 700;
+        font-weight: 600;
+      }
+      .tab.on {
+        background: #1d2430;
+        border-color: #1d2430;
+        color: #ffffff;
       }
       .ov-sep {
         color: #c94a1f;
       }
       .disclaimer {
-        margin-top: 14px;
+        margin-top: 10px;
         font-size: 7.5pt;
         font-style: italic;
         color: #7a7166;
@@ -189,57 +245,54 @@
         page-break-before: always;
       }
       .day {
-        background: #fffdf8;
-        border: 1px solid #e8d9bf;
-        border-radius: 16px;
-        padding: 14px 18px 16px 18px;
         margin-bottom: 14px;
         page-break-inside: avoid;
       }
-      .day-badge {
-        display: inline-block;
-        white-space: nowrap;
-        background: #1d2430;
-        color: #ffffff;
-        border-radius: 100px;
-        padding: 2px 9px;
-        font-size: 7.5pt;
-        font-weight: 700;
-        letter-spacing: 1px;
-        margin-right: 6px;
+      .day-inner {
+        padding: 15px 22px 18px 22px;
       }
       .day-date {
-        font-size: 9pt;
+        font-size: 8.5pt;
         font-weight: 600;
-        color: #464c57;
+        color: #7a7166;
+        margin-left: 6px;
+      }
+      .day-head {
+        margin: 9px 0 13px 0;
+      }
+      .day-head td {
+        vertical-align: bottom;
+      }
+      h3 {
+        margin: 0;
+        font-size: 17pt;
+        line-height: 1.15;
       }
       .day-place {
         text-align: right;
+        white-space: nowrap;
+        padding-left: 12px;
+        padding-bottom: 3px;
         font-size: 7.5pt;
-        font-weight: 700;
+        font-weight: 600;
         letter-spacing: 1.5px;
         text-transform: uppercase;
         color: #1f6e8c;
       }
-      h2 {
-        margin: 8px 0 12px 0;
-        font-size: 16pt;
-        line-height: 1.2;
-      }
       .t-time {
-        width: 50px;
+        width: 44px;
         padding-top: 1px;
-        font-size: 9pt;
+        font-size: 8.5pt;
         font-weight: 700;
         color: #7a7166;
       }
       .t-body {
         position: relative;
         border-left: 1.5px dashed #e8d9bf;
-        padding: 0 0 11px 16px;
+        padding: 0 0 12px 18px;
       }
       .timeline tr.last .t-body {
-        padding-bottom: 2px;
+        padding-bottom: 1px;
       }
       .dot {
         position: absolute;
@@ -249,66 +302,58 @@
         height: 11px;
         border-radius: 6px;
         border: 2px solid #c94a1f;
-        background: #fffdf8;
-      }
-      .t-kind {
-        font-size: 6.5pt;
-        font-weight: 700;
-        letter-spacing: 1.5px;
-        text-transform: uppercase;
-        color: #c94a1f;
-      }
-      .t-kind.flight,
-      .t-kind.ferry {
-        color: #1f6e8c;
-      }
-      .t-kind.transfer {
-        color: #56633a;
-      }
-      .t-kind.stay {
-        color: #a83a14;
-      }
-      .t-kind.free {
-        color: #b8860b;
+        background: #fbf7f0;
       }
       .t-what {
-        font-size: 10.5pt;
+        font-size: 10pt;
         font-weight: 600;
-        line-height: 1.3;
+        line-height: 1.35;
       }
-      .t-detail {
+      .t-why {
         font-size: 8.5pt;
         color: #464c57;
         margin-top: 1px;
       }
 
+      .planb {
+        margin-top: 14px;
+        background: #e3e6cf;
+        border-radius: 12px;
+        padding: 8px 12px;
+        font-size: 8.5pt;
+        color: #3e4829;
+      }
+      .planb b {
+        display: inline-block;
+        background: #56633a;
+        color: #ffffff;
+        font-size: 6.5pt;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+        border-radius: 5px;
+        padding: 1px 6px;
+        margin-right: 6px;
+      }
+
       .note {
-        margin: 12px 0 0 auto;
-        width: 60%;
+        margin: 14px 4px 0 auto;
+        width: 55%;
         background: #fbe3b0;
-        border-radius: 3px 14px 14px 14px;
-        padding: 9px 12px 8px 12px;
-        transform: rotate(1.2deg);
+        border-radius: 4px 16px 16px 16px;
+        padding: 10px 14px 9px 14px;
+        transform: rotate(2deg);
       }
       .note p {
         margin: 0;
         font-family: "Caveat", serif;
-        font-style: normal;
-        font-size: 13pt;
-        line-height: 1.2;
+        font-size: 13.5pt;
+        line-height: 1.15;
       }
       .note .sig {
         font-family: "Caveat", serif;
-        font-style: normal;
-        font-size: 11pt;
+        font-size: 11.5pt;
         color: #a83a14;
-        margin-top: 2px;
-      }
-      .reading {
-        margin-top: 10px;
-        font-size: 8pt;
-        color: #7a7166;
-        font-style: italic;
+        margin-top: 3px;
       }
     </style>
   </head>
@@ -327,8 +372,7 @@
       </table>
     </div>
 
-    <!-- ===== Cover + overview ===== -->
-    <table>
+    <table class="masthead">
       <tr>
         <td class="wordmark">Travel <em>Personally</em></td>
         <td class="reservation" th:if="${itinerary.reservationNumber != null}">
@@ -337,109 +381,118 @@
       </tr>
     </table>
 
-    <div class="eyebrow">Your trip at a glance</div>
-    <h1 th:text="${tripName}">Itinerary name</h1>
-    <div class="meta">
-      <span
-        th:if="${itinerary.arrivalDate != null and itinerary.departureDate != null}"
-        th:text="${#temporals.format(itinerary.arrivalDate, 'EEE d MMM') + ' – ' + #temporals.format(itinerary.departureDate, 'EEE d MMM yyyy')}"
-        >Sat 26 Sep – Mon 5 Oct 2026</span
-      >
-      <span th:text="${'  ·  ' + days.size() + (days.size() == 1 ? ' day' : ' days')}">· 10 days</span>
-      <span
-        th:if="${itinerary.numTravelers > 0}"
-        th:text="${'  ·  ' + itinerary.numTravelers + (itinerary.numTravelers == 1 ? ' traveller' : ' travellers')}"
-        >· 4 travellers</span
-      >
-    </div>
-
-    <div class="route" th:if="${!route.isEmpty()}">
-      <th:block th:each="stop, s : ${route}">
-        <span class="stop"
-          ><th:block th:text="${stop.place()}">Athens</th:block
-          ><span
-            th:if="${stop.nights() != null}"
-            th:text="${'  ' + stop.nights() + (stop.nights() == 1 ? ' night' : ' nights')}"
-          ></span></span
-        ><span class="route-arrow" th:if="${!s.last}">›</span>
-      </th:block>
-    </div>
-
-    <div class="planner" th:if="${plannerName != null}">
-      <table>
-        <tr>
-          <td style="width: 52px">
-            <div class="initials" th:text="${plannerInitials}">CL</div>
-          </td>
-          <td>
-            <div class="planner-name" th:text="${'Planned personally by ' + plannerName}">Planned by</div>
-            <div class="planner-sub">
-              <span th:if="${plannerPhone != null}" th:text="${plannerPhone + ' (WhatsApp)'}"></span>
-              <span th:if="${plannerPhone != null and plannerEmail != null}">  ·  </span>
-              <span th:if="${plannerEmail != null}" th:text="${plannerEmail}"></span>
-            </div>
-          </td>
-        </tr>
-      </table>
-    </div>
-
-    <div class="section-label">Day by day</div>
-    <table class="overview">
-      <tr th:each="day : ${days}">
-        <td class="ov-day"><span class="ov-badge" th:text="${day.number()}">1</span></td>
-        <td class="ov-date" th:text="${#temporals.format(day.date(), 'EEE d MMM')}">Sat 26 Sep</td>
-        <td class="ov-where" th:text="${day.title()}">Arrival in Athens</td>
-        <td class="ov-plan">
-          <th:block th:each="h, hs : ${day.highlights()}"
-            ><th:block th:text="${h}"></th:block
-            ><span class="ov-sep" th:if="${!hs.last}">  ·  </span></th:block
+    <!-- ===== First page: the trip as one document card ===== -->
+    <div class="doc">
+      <div
+        class="cover-photo"
+        th:if="${coverPhoto != null}"
+        th:style="|background-image: url('${coverPhoto}')|"
+      ></div>
+      <div class="doc-top">
+        <div class="eyebrow">Your trip at a glance</div>
+        <h1 th:text="${tripName}">Itinerary name</h1>
+        <div class="meta">
+          <span
+            th:if="${itinerary.arrivalDate != null and itinerary.departureDate != null}"
+            th:text="${#temporals.format(itinerary.arrivalDate, 'EEE d MMM') + ' – ' + #temporals.format(itinerary.departureDate, 'EEE d MMM yyyy')}"
+            >Sat 26 Sep – Mon 5 Oct 2026</span
           >
-        </td>
-      </tr>
-    </table>
-    <div class="disclaimer">
-      Times, suppliers and references are as confirmed at the time of writing. Your full itinerary has
-      every detail, and your planner is always a message away if anything changes.
+          <span th:text="${'  ·  ' + days.size() + (days.size() == 1 ? ' day' : ' days')}">· 10 days</span>
+          <span
+            th:if="${itinerary.numTravelers > 0}"
+            th:text="${'  ·  ' + itinerary.numTravelers + (itinerary.numTravelers == 1 ? ' traveller' : ' travellers')}"
+            >· 4 travellers</span
+          >
+        </div>
+
+        <div class="route" th:if="${!route.isEmpty()}">
+          <th:block th:each="stop, s : ${route}">
+            <span class="stop"
+              ><th:block th:text="${stop.place()}">Athens</th:block
+              ><span
+                th:if="${stop.nights() != null}"
+                th:text="${'  ' + stop.nights() + (stop.nights() == 1 ? ' night' : ' nights')}"
+              ></span></span
+            ><span class="route-arrow" th:if="${!s.last}">›</span>
+          </th:block>
+        </div>
+
+        <div class="planner" th:if="${plannerName != null}">
+          <span class="planner-pill"
+            ><span class="face" th:text="${plannerInitials}">EK</span
+            ><th:block th:text="${'Planned personally by ' + plannerName}">Planned by</th:block></span
+          ><span class="planner-contact"
+            ><th:block th:if="${plannerPhone != null}" th:text="${plannerPhone + ' (WhatsApp)'}"></th:block
+            ><th:block th:if="${plannerPhone != null and plannerEmail != null}">  ·  </th:block
+            ><th:block th:if="${plannerEmail != null}" th:text="${plannerEmail}"></th:block
+          ></span>
+        </div>
+      </div>
+
+      <div class="doc-body">
+        <div class="section-label">Day by day</div>
+        <table class="overview">
+          <tr th:each="day, ds : ${days}" th:class="${ds.last} ? 'last' : ''">
+            <td class="ov-day"><span class="tab" th:text="${'Day ' + day.number()}">Day 1</span></td>
+            <td class="ov-date" th:text="${#temporals.format(day.date(), 'EEE d MMM')}">Sat 26 Sep</td>
+            <td class="ov-where" th:text="${day.title()}">Arrival in Athens</td>
+            <td class="ov-plan">
+              <th:block th:each="h, hs : ${day.highlights()}"
+                ><th:block th:text="${h}"></th:block
+                ><span class="ov-sep" th:if="${!hs.last}">  ·  </span></th:block
+              >
+            </td>
+          </tr>
+        </table>
+        <div class="disclaimer">
+          Times, suppliers and references are as confirmed at the time of writing. Your full itinerary has
+          every detail, and your planner is always a message away if anything changes.
+        </div>
+      </div>
     </div>
 
     <!-- ===== Day cards ===== -->
     <div class="days">
       <div class="day" th:each="day : ${days}">
-        <table>
-          <tr>
-            <td>
-              <span class="day-badge" th:text="${'DAY ' + day.number()}">DAY 1</span>
-              <span class="day-date" th:text="${#temporals.format(day.date(), 'EEEE d MMMM')}"
-                >Saturday 26 September</span
-              >
-            </td>
-            <td class="day-place" th:if="${day.location() != null}" th:text="${day.location()}">Athens</td>
-          </tr>
-        </table>
-        <h2 th:text="${day.title()}">Arrival in Athens</h2>
-
-        <table class="timeline" th:if="${!day.entries().isEmpty()}">
-          <tr th:each="e, es : ${day.entries()}" th:class="${es.last} ? 'last' : ''">
-            <td class="t-time" th:text="${e.time()}">06:30</td>
-            <td class="t-body">
-              <div class="dot"></div>
-              <div th:class="${'t-kind ' + e.kind().cssClass()}" th:text="${e.kind().label()}">Flight</div>
-              <div class="t-what" th:text="${e.title()}">Skopje to Athens</div>
-              <div class="t-detail" th:if="${e.detail() != null}" th:text="${e.detail()}">Aegean A3985 · Ref 9794N7</div>
-            </td>
-          </tr>
-        </table>
-
-        <div class="note" th:if="${day.plannerNote() != null}">
-          <p th:text="${day.plannerNote()}">Note</p>
-          <div class="sig" th:text="${'— ' + plannerFirstName}">— Chris</div>
-        </div>
-
-        <div class="reading" th:if="${!day.reading().isEmpty()}">
-          Worth a read in your full itinerary:
-          <th:block th:each="r, rs : ${day.reading()}"
-            ><th:block th:text="${r}"></th:block><th:block th:if="${!rs.last}">, </th:block></th:block
+        <div
+          class="day-photo"
+          th:if="${dayPhotos != null and dayPhotos.get(day.number()) != null}"
+          th:style="|background-image: url('${dayPhotos.get(day.number())}')|"
+        ></div>
+        <div class="day-inner">
+          <span class="tab on" th:text="${'Day ' + day.number()}">Day 1</span
+          ><span class="day-date" th:text="${#temporals.format(day.date(), 'EEEE d MMMM')}"
+            >Saturday 26 September</span
           >
+          <table class="day-head">
+            <tr>
+              <td><h3 th:text="${day.title()}">Arrival in Athens</h3></td>
+              <td class="day-place" th:if="${day.location() != null}" th:text="${day.location()}">Athens</td>
+            </tr>
+          </table>
+
+          <table class="timeline" th:if="${!day.entries().isEmpty()}">
+            <tr th:each="e, es : ${day.entries()}" th:class="${es.last} ? 'last' : ''">
+              <td class="t-time" th:text="${e.time()}">06:30</td>
+              <td class="t-body">
+                <div class="dot"></div>
+                <div class="t-what" th:text="${e.title()}">Skopje to Athens</div>
+                <div class="t-why" th:if="${e.detail() != null}" th:text="${e.detail()}">Aegean A3985 · Ref 9794N7</div>
+              </td>
+            </tr>
+          </table>
+
+          <div class="planb" th:if="${!day.reading().isEmpty()}">
+            <b>Read</b>In your full itinerary:
+            <th:block th:each="r, rs : ${day.reading()}"
+              ><th:block th:text="${r}"></th:block><th:block th:if="${!rs.last}">, </th:block></th:block
+            >
+          </div>
+
+          <div class="note" th:if="${day.plannerNote() != null}">
+            <p th:text="${day.plannerNote()}">Note</p>
+            <div class="sig" th:text="${'— ' + plannerFirstName}">— Chris</div>
+          </div>
         </div>
       </div>
     </div>
