@@ -36,6 +36,7 @@ import java.util.ArrayList;
 import java.util.Locale;
 import java.util.Base64;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -429,13 +430,42 @@ public class ItineraryController {
             dateItems.addAll(dateItemService.getDateItemsByDate(date.getId()));
         }
 
+        List<ItineraryGlanceService.Day> days = itineraryGlanceService.buildDays(dates, dateItems);
+
+        // Photos are embedded as compressed data URLs, like the full PDF: the trip's cover photo
+        // on the first page and each day's first item photo on its card
+        String coverPhoto = itinerary.getImageName() != null
+                ? compressedImage(itinerary.getImageName(), 1600, 0.65f)
+                : null;
+        Map<Integer, String> dayPhotos = new HashMap<>();
+        for (ItineraryGlanceService.Day day : days) {
+            if (day.imageName() != null) {
+                String photo = compressedImage(day.imageName(), 1400, 0.6f);
+                if (photo != null) {
+                    dayPhotos.put(day.number(), photo);
+                }
+            }
+        }
+
         Context context = new Context();
         context.setVariable("itinerary", itinerary);
         context.setVariable("tripName", tripName(itinerary));
-        context.setVariable("days", itineraryGlanceService.buildDays(dates, dateItems));
+        context.setVariable("days", days);
         context.setVariable("route", itineraryGlanceService.buildRoute(dates, dateItems));
+        context.setVariable("coverPhoto", coverPhoto);
+        context.setVariable("dayPhotos", dayPhotos);
         addPlannerVariables(context, user);
         return templateEngine.process("itinerary-glance-pdf", context);
+    }
+
+    /** A GCS image as a compressed data URL, or null if it can't be loaded (the PDF still renders). */
+    private String compressedImage(String imageName, int maxWidth, float quality) {
+        try {
+            return gcsImageService.getCompressedImageDataUrl(imageName, maxWidth, quality);
+        } catch (Exception e) {
+            System.err.println("Warning: Failed to compress image: " + imageName);
+            return null;
+        }
     }
 
     /** Planner name, initials and contact details, as shown on both PDF covers. */

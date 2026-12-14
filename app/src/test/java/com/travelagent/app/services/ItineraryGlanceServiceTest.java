@@ -26,11 +26,16 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Base64;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * Parsing tests use descriptions in the same shape planners write them in the app.
- * The render test writes target/glance-preview.pdf so the layout can be eyeballed.
+ * The render test writes target/glance-preview.pdf so the layout can be eyeballed; set
+ * GLANCE_PHOTOS to a folder of JPEGs to preview it with a cover photo and day photos.
  */
 class ItineraryGlanceServiceTest {
 
@@ -150,6 +155,20 @@ class ItineraryGlanceServiceTest {
     }
 
     @Test
+    void dayPhotoIsTheFirstImageInRunningOrder() {
+        DateDto day = date(1L, "2027-06-16", "Schwyz and Mountains");
+        List<DateItemDto> items = new ArrayList<>();
+        add(items, day, 1, "Private Transfer Zurich Hotel to Train Station", "Driver: TBA");
+        add(items, day, 2, "Schwyz cabin lodging", HOTEL).setImageNames(Set.of(" "));
+        add(items, day, 3, "Schwyz Mountains", "Info").setImageNames(Set.of("b.jpg", "a.jpg"));
+        add(items, day, 4, "Lake Lucerne cruise", TOUR).setImageNames(Set.of("lake.jpg"));
+
+        Day built = service.buildDays(List.of(day), items).get(0);
+        assertEquals("a.jpg", built.imageName());
+        assertNull(service.buildDays(List.of(day), items.subList(0, 2)).get(0).imageName());
+    }
+
+    @Test
     void rendersPreviewPdf() throws Exception {
         List<DateDto> dates = new ArrayList<>();
         List<DateItemDto> items = new ArrayList<>();
@@ -238,6 +257,15 @@ class ItineraryGlanceServiceTest {
         context.setVariable("plannerInitials", "EK");
         context.setVariable("plannerEmail", "eleni@travelpersonally.com");
         context.setVariable("plannerPhone", "+30 690 000 0000");
+        List<String> photos = previewPhotos();
+        Map<Integer, String> dayPhotos = new HashMap<>();
+        if (photos.size() > 1) {
+            context.setVariable("coverPhoto", photos.get(0));
+            for (int day : new int[] { 1, 3, 7, 9 }) {
+                dayPhotos.put(day, photos.get(1 + day % (photos.size() - 1)));
+            }
+        }
+        context.setVariable("dayPhotos", dayPhotos);
 
         String html = templateEngine().process("itinerary-glance-pdf", context);
         assertTrue(writePdf(html, true, "glance-preview.pdf") > 1000);
@@ -284,6 +312,21 @@ class ItineraryGlanceServiceTest {
         String withPrice = templateEngine().process("itinerary-pdf", context);
         assertTrue(withPrice.contains("€7,200"));
         assertTrue(writePdf(withPrice, false, "full-preview.pdf") > 1000);
+    }
+
+    /** JPEGs from the GLANCE_PHOTOS folder as data URLs, the way the controller embeds GCS photos. */
+    private static List<String> previewPhotos() throws Exception {
+        String folder = System.getenv("GLANCE_PHOTOS");
+        List<String> photos = new ArrayList<>();
+        if (folder == null || !Files.isDirectory(Path.of(folder))) {
+            return photos;
+        }
+        try (var files = Files.list(Path.of(folder))) {
+            for (Path f : files.filter(f -> f.toString().toLowerCase().endsWith(".jpg")).sorted().toList()) {
+                photos.add("data:image/jpeg;base64," + Base64.getEncoder().encodeToString(Files.readAllBytes(f)));
+            }
+        }
+        return photos;
     }
 
     private static SpringTemplateEngine templateEngine() {
