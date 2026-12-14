@@ -14,10 +14,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtUtil jwtUtil;
     private final UserRepository userRepository;
+    private final TokenRevocation tokenRevocation;
 
-    public JwtAuthenticationFilter(JwtUtil jwtUtil, UserRepository userRepository) {
+    public JwtAuthenticationFilter(JwtUtil jwtUtil, UserRepository userRepository, TokenRevocation tokenRevocation) {
         this.jwtUtil = jwtUtil;
         this.userRepository = userRepository;
+        this.tokenRevocation = tokenRevocation;
     }
 
     @Override
@@ -32,6 +34,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         String token = authHeader.substring(7);
         String username = jwtUtil.extractUsername(token);
+
+        // A token that was logged out is treated as signed out until it would have expired
+        if (username != null && tokenRevocation.isRevoked(token)) {
+            chain.doFilter(request, response);
+            return;
+        }
 
         if (username != null && SecurityContextHolder.getContext().getAuthentication() == null) {
             com.travelagent.app.models.User user = userRepository.findByUsername(username).orElse(null);

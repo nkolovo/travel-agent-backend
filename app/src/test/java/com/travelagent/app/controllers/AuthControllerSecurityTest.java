@@ -18,6 +18,7 @@ import com.travelagent.app.repositories.UserRepository;
 import com.travelagent.app.security.AccessGuard;
 import com.travelagent.app.security.JwtUtil;
 import com.travelagent.app.security.SecurityConfig;
+import com.travelagent.app.security.TokenRevocation;
 import com.travelagent.app.services.RoleService;
 import com.travelagent.app.services.UserService;
 
@@ -46,6 +47,8 @@ class AuthControllerSecurityTest {
     @Autowired
     private MockMvc mvc;
 
+    @MockitoBean
+    private TokenRevocation tokenRevocation;
     @MockitoBean
     private JwtUtil jwtUtil;
     @MockitoBean
@@ -188,6 +191,20 @@ class AuthControllerSecurityTest {
         mvc.perform(json(post("/api/auth/login"), "{\"username\":\"victim\",\"password\":\"old-password\"}"))
                 .andExpect(status().isOk());
         mvc.perform(post("/api/auth/logout")).andExpect(status().isOk());
+    }
+
+    @Test
+    void logoutRevokesTheCallersToken() throws Exception {
+        mvc.perform(as(post("/api/auth/logout"), "dev")).andExpect(status().isOk());
+        verify(tokenRevocation).revoke("dev-token");
+    }
+
+    @Test
+    void loggedOutTokensAreTreatedAsSignedOut() throws Exception {
+        when(tokenRevocation.isRevoked("dev-token")).thenReturn(true);
+
+        mvc.perform(as(json(post("/api/auth/delete"), "victim"), "dev")).andExpect(status().isForbidden());
+        verify(userService, never()).deleteUser(any());
     }
 
     @Test

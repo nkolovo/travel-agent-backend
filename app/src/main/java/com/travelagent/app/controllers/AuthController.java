@@ -8,6 +8,7 @@ import com.travelagent.app.security.AccessGuard;
 import com.travelagent.app.security.JwtUtil;
 import com.travelagent.app.security.Roles;
 import com.travelagent.app.security.TemporaryPasswords;
+import com.travelagent.app.security.TokenRevocation;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -31,14 +32,16 @@ public class AuthController {
     private final JwtUtil jwtUtil;
     private final PasswordEncoder passwordEncoder;
     private final AccessGuard accessGuard;
+    private final TokenRevocation tokenRevocation;
 
     public AuthController(UserService userService, RoleService roleService, JwtUtil jwtUtil,
-            PasswordEncoder passwordEncoder, AccessGuard accessGuard) {
+            PasswordEncoder passwordEncoder, AccessGuard accessGuard, TokenRevocation tokenRevocation) {
         this.userService = userService;
         this.roleService = roleService;
         this.jwtUtil = jwtUtil;
         this.passwordEncoder = passwordEncoder;
         this.accessGuard = accessGuard;
+        this.tokenRevocation = tokenRevocation;
     }
 
     /**
@@ -207,10 +210,12 @@ public class AuthController {
     }
 
     @PostMapping("/logout")
-    public ResponseEntity<?> logout() {
-        // JWT doesn't require any server-side token invalidation since it's stateless.
-        // Just return a success message to the client indicating a successful logout.
-        // Handle the logout from the client.
+    public ResponseEntity<?> logout(@RequestHeader(value = "Authorization", required = false) String authHeader) {
+        // Sign-in tokens are stateless JWTs, so record this one as revoked: the auth filter
+        // refuses it from now on. Public, so a missing or expired token still logs out cleanly.
+        if (authHeader != null && authHeader.startsWith("Bearer ")) {
+            tokenRevocation.revoke(authHeader.substring(7));
+        }
         return ResponseEntity.ok().body("Logged out successfully.");
     }
 }

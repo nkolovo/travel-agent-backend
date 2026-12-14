@@ -20,10 +20,12 @@ public class SecurityConfig implements WebMvcConfigurer {
 
     private final JwtUtil jwtUtil;
     private final UserRepository userRepository;
+    private final TokenRevocation tokenRevocation;
 
-    public SecurityConfig(JwtUtil jwtUtil, UserRepository userRepository) {
+    public SecurityConfig(JwtUtil jwtUtil, UserRepository userRepository, TokenRevocation tokenRevocation) {
         this.jwtUtil = jwtUtil;
         this.userRepository = userRepository;
+        this.tokenRevocation = tokenRevocation;
     }
 
     @Bean
@@ -58,7 +60,7 @@ public class SecurityConfig implements WebMvcConfigurer {
                         .hasAnyAuthority(Roles.PLANNER, Roles.MANAGER, Roles.DEVELOPER)
                         .anyRequest().authenticated())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .addFilterBefore(new JwtAuthenticationFilter(jwtUtil, userRepository),
+                .addFilterBefore(new JwtAuthenticationFilter(jwtUtil, userRepository, tokenRevocation),
                         UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
